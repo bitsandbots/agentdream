@@ -573,6 +573,19 @@ def _strip_ours(hooks: dict[str, Any], events: tuple[str, ...]) -> int:
     return removed
 
 
+def temporary_environment(prefix: str | None = None, environ: Mapping[str, str] | None = None) -> str | None:
+    """The tool that made this Python environment, when it is a throwaway one (``uvx``, ``pipx run``),
+    else None. A hook pinned to such an interpreter breaks when that tool cleans its cache."""
+    env = os.environ if environ is None else environ
+    p = Path(prefix if prefix is not None else sys.prefix).as_posix().lower()
+    uv_cache = (env.get("UV_CACHE_DIR") or "").replace("\\", "/").lower().rstrip("/")
+    if "/archive-v" in p and ("/uv/" in p or (uv_cache and p.startswith(uv_cache + "/"))):
+        return "uvx"
+    if "/pipx/" in p and "/.cache/" in p:
+        return "pipx run"
+    return None
+
+
 def install(scope: str = "project", project: str | os.PathLike[str] | None = None, opts: HookOptions | None = None,
             event: str = "SessionEnd", path: str | os.PathLike[str] | None = None,
             python: str | None = None) -> InstallResult:
@@ -580,6 +593,11 @@ def install(scope: str = "project", project: str | os.PathLike[str] | None = Non
     file up before changing it; other settings and hooks are left untouched."""
     if event not in EVENTS:
         raise ValueError(f"event must be one of {', '.join(EVENTS)}")
+    tool = None if python else temporary_environment()
+    if tool:
+        raise ValueError(f"agentdream is running from a temporary environment made by {tool}, and the hook would stop "
+                         "working when that cache is cleaned. Install it first (uv tool install agentdream, or pip "
+                         "install agentdream), then run install-claude-hook again. Nothing was changed")
     opts = opts or HookOptions()
     p = Path(path) if path else settings_path(scope, project)
     data, old = _read_settings(p)

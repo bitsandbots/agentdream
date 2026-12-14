@@ -1,0 +1,14 @@
+{
+  "name": "agentdream",
+  "displayName": "agentdream",
+  "version": "0.1.4",
+  "description": "Checks your agent's notes (CLAUDE.md, the memory folder) against your past sessions and stages a corrected copy: duplicates merged, stale values replaced, wrong notes fixed with the transcript lines that prove it. Nothing changes until you accept.",
+  "author": {
+    "name": "Deep Mehta",
+    "url": "https://github.com/mvplab-ai"
+  },
+  "homepage": "https://agentdream.dev",
+  "repository": "https://github.com/mvplab-ai/agentdream",
+  "license": "MIT",
+  "keywords": ["memory", "claude-md", "consolidation", "dreaming", "sleep-time-compute"]
+}

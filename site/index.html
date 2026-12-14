@@ -454,8 +454,9 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; }
     <div class="ways">
       <div class="way">
         <h3>Ask for a dream</h3>
-        <p class="soft">Install the skill, then type <code>/dream</code>. Claude runs a dry-run dream, walks you through the report and applies only what you approve.</p>
-        <pre><code>agentdream install-claude-skill</code></pre>
+        <p class="soft">Install the plugin, then type <code>/agentdream:dream</code>. Claude runs a dry-run dream, walks you through the report and applies only what you approve. No <code>pip install</code> needed if you have uv.</p>
+        <pre><code>/plugin marketplace add mvplab-ai/agentdream
+/plugin install agentdream@agentdream</code></pre>
       </div>
       <div class="way">
         <h3>Let it run after sessions</h3>
