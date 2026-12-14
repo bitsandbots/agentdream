@@ -427,3 +427,27 @@ def test_log_rotation(tmp_path, monkeypatch):
     for i in range(20):
         log(f"line {i} " + "x" * 20)
     assert (tmp_path / "h.log.1").exists() and os.path.getsize(tmp_path / "h.log") < 400
+
+
+@pytest.mark.parametrize("prefix, env, expected", [
+    ("/Users/me/.cache/uv/archive-v0/N6MBYDX8sX8rREqoFbRc1", {}, "uvx"),
+    ("/home/me/.cache/uv/archive-v0/abc", {}, "uvx"),
+    ("/tmp/uvc/archive-v0/abc", {"UV_CACHE_DIR": "/tmp/uvc"}, "uvx"),
+    ("C:/Users/me/AppData/Local/uv/cache/archive-v0/abc", {}, "uvx"),
+    ("/home/me/.local/pipx/.cache/0a1b2c3d", {}, "pipx run"),
+    ("/home/me/.local/share/uv/tools/agentdream", {}, None),       # uv tool install: permanent
+    ("/home/me/.local/pipx/venvs/agentdream", {}, None),           # pipx install: permanent
+    ("/home/me/proj/.venv", {}, None),
+    ("/opt/homebrew/Cellar/python@3.13/3.13.1/Frameworks/Python.framework/Versions/3.13", {}, None),
+])
+def test_temporary_environment_detection(prefix, env, expected):
+    assert ch.temporary_environment(prefix, env) == expected
+
+
+def test_install_refuses_from_a_temporary_environment(tmp_path, monkeypatch):
+    monkeypatch.setattr(ch.sys, "prefix", "/Users/me/.cache/uv/archive-v0/N6MBYDX8sX8rREqoFbRc1")
+    with pytest.raises(ValueError, match="temporary environment made by uvx"):
+        ch.install("project", tmp_path)
+    assert not (tmp_path / ".claude" / "settings.json").exists()
+    # an explicit interpreter is the caller's choice
+    assert ch.install("project", tmp_path, python="/usr/bin/python3").changed

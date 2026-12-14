@@ -1,0 +1,15 @@
+{
+  "name": "agentdream",
+  "description": "agentdream: sleep-time memory consolidation for Claude Code and other agents.",
+  "owner": {
+    "name": "Deep Mehta",
+    "url": "https://github.com/mvplab-ai"
+  },
+  "plugins": [
+    {
+      "name": "agentdream",
+      "source": "./plugin",
+      "description": "Checks your agent's notes against your past sessions and stages a corrected copy for you to review."
+    }
+  ]
+}

@@ -13,6 +13,9 @@ report. Nothing is changed until a dream is accepted, and every accept makes a b
 Run `agentdream --version`. If it is missing, tell the user to run `pip install agentdream` (or
 `uv tool install agentdream`) and stop.
 
+If the user only wants to see what a dream does, run `agentdream demo` and summarise its output. It
+dreams over a bundled example in a new folder and changes nothing of theirs.
+
 ## 2. Find the memory and the sessions
 
 Use what the user named. Otherwise:

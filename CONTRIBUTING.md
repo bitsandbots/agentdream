@@ -94,6 +94,9 @@ src/agentdream/
   util.py            atomic writes, hashing, timestamps, token estimate
   cli.py             `agentdream` command
 evals/claude_code/   the evaluation on Claude Code itself: run.py and its results.json
+plugin/              the Claude Code plugin; its skill is built from src/agentdream/skill/SKILL.md
+                     by scripts/build_plugin.py (a test fails if it drifts)
+.claude-plugin/      marketplace.json, so `/plugin marketplace add mvplab-ai/agentdream` works
 site/                agentdream.dev: page.html is the source, index.html is built from it
 ```
 
@@ -116,8 +119,10 @@ that touches `site/` deploys to https://agentdream.dev.
 
 ## Releases
 
-Maintainers only. Bump the version in `pyproject.toml`, `src/agentdream/__init__.py` and `SECURITY.md`
-in the pull request. After it merges and CI passes on `main`: `uv build`, `uvx twine check --strict
+Maintainers only. Bump the version in `pyproject.toml`, `src/agentdream/__init__.py`, `SECURITY.md`,
+`plugin/.claude-plugin/plugin.json` and the `MIN=` line of `plugin/scripts/agentdream` in the pull
+request (tests check the last two). Publish the package before telling anyone about a plugin change
+that needs it: the plugin's launcher installs from PyPI. After it merges and CI passes on `main`: `uv build`, `uvx twine check --strict
 dist/*`, install the wheel into a clean environment and run it, publish, then create the GitHub release
 on the same commit with the two built files attached. A PyPI version can never be replaced.
 

@@ -269,14 +269,22 @@ warning is recorded in the report). Setup details, custom backends: **[docs/BACK
 
 ## Claude Code integration
 
-**`/dream` skill** — the quickest way in. Claude runs a dry-run dream, walks you through the report
-and applies only what you approve:
+**Plugin** — the quickest way in. In Claude Code:
+
+```text
+/plugin marketplace add mvplab-ai/agentdream
+/plugin install agentdream@agentdream
+```
+
+Then type `/agentdream:dream`, or ask Claude to clean up its memory. Claude runs a dry-run dream, walks
+you through the report and applies only what you approve. The plugin needs no `pip install` if you have
+`uv` or `pipx`: its launcher runs the published package through them. It adds no hooks.
+
+**`/dream` skill without the plugin** — if agentdream is already installed:
 
 ```bash
 agentdream install-claude-skill                   # .claude/skills/dream/SKILL.md; --user for every project
 ```
-
-Then type `/dream` in Claude Code, or ask it to clean up your memory.
 
 **MCP server** — let Claude run dreams on request:
 

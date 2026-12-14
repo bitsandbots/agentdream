@@ -4,7 +4,7 @@ What is planned, why, and where to help. Each item links to its issue, which has
 definition of done. The order comes from the Claude Code evaluation in [BENCHMARK.md](BENCHMARK.md):
 the things that most change whether an agent does a task correctly come first.
 
-Last reviewed: 2026-12-09, at version 0.1.3.
+Last reviewed: 2026-12-14, at version 0.1.4.
 
 ## Next
 
