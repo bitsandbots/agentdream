@@ -242,7 +242,7 @@ stateDiagram-v2
 | `__init__.py` | Public API re-exports (`dream`, `accept`, `DreamJob`, `Pipeline`, registries, models, ...). |
 | `__main__.py` | `python -m agentdream` → `cli.main`. |
 | `api.py` | `dream()` / `dream_async()` / `make_config()`: build a `DreamConfig`, run a `DreamJob`, optional apply. |
-| `cli.py` | argparse CLI: `dream`, `status`, `list`, `show`, `accept`, `discard`, `restore`, `cancel`, `schedule`, `serve-mcp`, `config`, `hook`, `install-claude-hook`, `uninstall-claude-hook`. |
+| `cli.py` | argparse CLI: `dream`, `status`, `list`, `show`, `accept`, `discard`, `restore`, `pending`, `cancel`, `schedule`, `serve-mcp`, `config`, `hook`, `install-claude-hook`, `uninstall-claude-hook`. |
 | `config.py` | Config discovery (`.agentdream.toml`, `[tool.agentdream]`, user file), env vars, type coercion, precedence, source tracking. |
 | `_toml.py` | `tomllib` → `tomli` → built-in TOML-subset parser (Python 3.10 without extras). |
 | `context.py` | `DreamConfig` (all options), `DreamContext` (state shared by phases), `DreamCanceled`, `DreamLimitError`, sentence index. |
@@ -268,6 +268,7 @@ stateDiagram-v2
 | `jobs.py` | `DreamJob`: statuses, background thread, cancel (in-process and via `job.json`), persisted state, results. |
 | `review.py` | `accept` (all / `only` / `exclude` with dependency closure, a `types` / `min_confidence` policy, backup, lock, atomic swap with rollback), `discard`, `restore`. |
 | `report.py` | Report sections and counts, markdown rendering, unified diff (per file for text stores). |
+| `waiting.py` | `waiting(jobs_dir)`: staged operations nobody applied, discarded or dismissed, for `agentdream pending` and the `SessionStart` notice. Reads the JSON files only. |
 | `scheduler.py` | Idle / interval / every-N-sessions triggers with persisted state and injectable clock. |
 | `claude_hook.py` | Claude Code hook: stdin payload, gating, locks, detached worker, auto-apply policy, settings.json installer; installer for the `/dream` skill. |
 | `skill/SKILL.md` | The bundled Claude Code skill (`/dream`): instructions, not code. |
@@ -409,16 +410,20 @@ depends on the input and the budget.
 
 ## Review: accept, partial accept, discard
 
-`review.accept(job, only=None, exclude=None, to=None, backup=True, force=False)`:
+`review.accept(job, only=None, exclude=None, to=None, backup=True, force=False, types=None,
+min_confidence=None, include_insights=False)`:
 
 1. refuses unless `status == "completed"` and the job wasn't discarded (or already accepted, unless
-   `force`);
+   `force`). A partially accepted job can be accepted again to add more operations while the store's hash
+   is still the one the last accept recorded (`applied_hash`); the first backup is kept, so `restore`
+   undoes every step;
 2. `select_operations`: `only` pulls in the operations it depends on, `exclude` also drops operations that
    depend on an excluded one — the selection is always self-consistent (warnings say what was added or
    dropped); ids may be given as unique prefixes;
 3. refuses an explicitly empty `only`, unknown or ambiguous ids (ambiguous prefixes list the candidates),
    a target of the other kind (a file where the store is a folder, or vice versa), and a selection that
-   leaves nothing to apply (use `discard` for that);
+   leaves nothing to apply (use `discard` for that). Insights are left out, and listed in
+   `AcceptResult.insights_left_out`, unless `include_insights`, `types` or `only` asks for them;
 4. takes a lock for the target (in `jobs/.locks/`), so concurrent accepts onto one store are serialised,
    then refuses if the input store's content hash differs from the one recorded when the dream started
    (`force` overrides) - the second of two racing accepts therefore sees the store changed;

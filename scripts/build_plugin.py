@@ -26,6 +26,10 @@ to run `pip install agentdream` (or `uv tool install agentdream`) and stop.
 
 If the user only wants to see what a dream does, run `{LAUNCHER} demo` and summarise its output. It
 dreams over a bundled example in a new folder and changes nothing of theirs.
+
+Then run `{LAUNCHER} pending`. If changes from an earlier dream are waiting, offer to review those
+first: go to step 4 with the job ids it prints. If the user does not want them, run
+`{LAUNCHER} pending --dismiss` to stop the reminder.
 """
 
 

@@ -4,15 +4,13 @@ What is planned, why, and where to help. Each item links to its issue, which has
 definition of done. The order comes from the Claude Code evaluation in [BENCHMARK.md](BENCHMARK.md):
 the things that most change whether an agent does a task correctly come first.
 
-Last reviewed: 2026-12-21, at version 0.1.4.
+Last reviewed: 2026-12-21, at version 0.2.0.
 
 ## Next
 
 | | Why | Issue |
 |---|---|---|
-| Tell the user at session start when corrections are waiting | Corrections are what changed outcomes in the evaluation (0 of 27 runs passed before, 27 of 27 after), and today they wait silently in a jobs folder | [#14](https://github.com/mvplab-ai/agentdream/issues/14) |
 | `agentdream check`: a read-only report on a memory store | A no-risk first step that needs no transcripts and can run in CI; catches notes that name a missing path or a dead command | [#15](https://github.com/mvplab-ai/agentdream/issues/15) |
-| Leave insight notes out of accept by default | An insight added by a model dream made one task take four times as many turns | [#18](https://github.com/mvplab-ai/agentdream/issues/18) |
 
 ## Later
 

@@ -352,7 +352,7 @@ def test_uninstall_removes_only_ours(tmp_path):
     sp = write(proj / ".claude" / "settings.json", json.dumps(EXISTING))
     ch.install("project", proj, ch.HookOptions())
     res = ch.uninstall("project", proj)
-    assert res.removed == 1 and res.backup
+    assert res.removed == 2 and res.backup
     data = json.loads(sp.read_text())
     assert data == EXISTING
     assert "no agentdream hook" in ch.uninstall("project", proj).message
@@ -405,7 +405,7 @@ def test_cli_install_uninstall_and_the_command_runs(tmp_path, monkeypatch, capsy
     assert "APPLY" in capsys.readouterr().out
     local = json.loads((proj / ".claude" / "settings.local.json").read_text())
     assert "--apply" in local["hooks"]["Stop"][0]["hooks"][0]["command"]
-    assert main(["uninstall-claude-hook"]) == 0 and "removed 1" in capsys.readouterr().out
+    assert main(["uninstall-claude-hook"]) == 0 and "removed 2" in capsys.readouterr().out
     assert main(["uninstall-claude-hook", "--local"]) == 0
     write(proj / ".claude" / "settings.json", "{oops")
     assert main(["install-claude-hook"]) == 2

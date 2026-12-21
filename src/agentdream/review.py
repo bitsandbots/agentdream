@@ -43,6 +43,8 @@ class AcceptResult:
     target: str
     backup: str | None
     warnings: list[str] = field(default_factory=list)
+    #: insights left out because nothing asked for them (see ``include_insights``)
+    insights_left_out: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -84,6 +86,17 @@ def policy_split(ops: list[Operation], types: Selection = None, min_confidence: 
                                                            or o.confidence >= float(min_confidence))
         (ok if good else rest).append(o.id)
     return ok, rest
+
+
+def default_types() -> list[str]:
+    """What an accept applies when it names no types: everything but insights. An insight is a note
+    nobody wrote, so it is added only when asked for."""
+    return [t for t in OP_TYPES if t != "insight"]
+
+
+def store_unchanged_since_accept(job: DreamJob) -> bool:
+    """Whether the store is still exactly what this job's last accept wrote."""
+    return bool(job.applied_to and job.applied_hash and hash_path(job.applied_to) == job.applied_hash)
 
 
 def _match_ids(ops: list[Operation], wanted: list[str]) -> list[str]:
@@ -214,18 +227,30 @@ def _target_lock(job: DreamJob, target: Path):  # type: ignore[no-untyped-def]
 def accept(job: DreamJob | str, only: Selection = None, exclude: Selection = None,
            to: str | os.PathLike[str] | None = None, backup: bool = True, force: bool = False,
            jobs_dir: str | os.PathLike[str] | None = None, types: Selection = None,
-           min_confidence: float | None = None) -> AcceptResult:
+           min_confidence: float | None = None, include_insights: bool = False) -> AcceptResult:
     """Apply a dream. ``types`` / ``min_confidence`` are a policy on top of ``only`` / ``exclude``:
-    operations of another type or below the confidence are left staged (with their dependents)."""
+    operations of another type or below the confidence are left staged (with their dependents).
+
+    Insights stay staged unless ``include_insights`` is set or ``types`` / ``only`` name them.
+
+    A partially accepted job can be accepted again to add more of its operations, as long as the
+    store is still what the last accept wrote; what was applied before stays applied."""
     if isinstance(job, str):
         job = DreamJob.load(job, jobs_dir)
     if job.status != "completed":
         raise ReviewError(f"job {job.id} is {job.status}; only completed dreams can be accepted")
     if job.review == "discarded":
         raise ReviewError(f"job {job.id} was discarded")
-    if job.review in ("accepted", "partially_accepted") and not force:
-        raise ReviewError(f"job {job.id} was already {job.review} (use force to apply again)")
     cfg: DreamConfig = job.config
+    more = False  # adding to an earlier partial accept of the same store
+    if job.review in ("accepted", "partially_accepted") and not force:
+        same_target = not to or Path(strip_prefix(to)).absolute() == Path(job.applied_to or "").absolute()
+        if job.review == "accepted" or not same_target:
+            raise ReviewError(f"job {job.id} was already {job.review} (use force to apply again)")
+        if not store_unchanged_since_accept(job):
+            raise ReviewError(f"job {job.id} was already partially_accepted and the store changed since; re-run the "
+                              "dream to review what is left")
+        more, to = True, job.applied_to
     try:
         ops = job.operations
         original = job.snapshot()
@@ -240,7 +265,21 @@ def accept(job: DreamJob | str, only: Selection = None, exclude: Selection = Non
                 raise ReviewError(f"--only names {', '.join(hit)}, which the --types / --min-confidence policy "
                                   "excludes; drop one of the two")
         exclude = [*_split(exclude), *below]
+    left_out: list[str] = []
+    if types is None and only is None and not include_insights:
+        left_out = [o.id for o in ops if o.type == "insight"
+                    and o.id not in _match_ids(ops, _split(exclude))
+                    and not (more and o.id in job.accepted_ops)]
+        exclude = [*_split(exclude), *left_out]
     selected, warnings = select_operations(ops, only, exclude)
+    if more:
+        before = set(job.accepted_ops)
+        new = {o.id for o in selected} - before
+        if not new:
+            raise ReviewError(f"job {job.id}: nothing more to apply" + _insight_hint(job, left_out))
+        selected = [o for o in ops if o.id in before | new]
+    if ops and not selected and left_out:
+        raise ReviewError(f"job {job.id}: nothing to apply" + _insight_hint(job, left_out))
     if ops and not selected:
         raise ReviewError("no operations selected by --only/--exclude/--types/--min-confidence; nothing to apply "
                           "(to drop the whole dream use `agentdream discard JOB`)")
@@ -257,11 +296,16 @@ def accept(job: DreamJob | str, only: Selection = None, exclude: Selection = Non
     if not lock.acquire(timeout=120):
         raise ReviewError(f"another accept is writing to {target}; try again")
     try:
-        if not force and job.input_hash and hash_path(src) != job.input_hash:
+        if more:
+            if not store_unchanged_since_accept(job):  # checked again now that the lock is held
+                raise ReviewError(f"memory store {target} changed since the last accept; re-run the dream")
+        elif not force and job.input_hash and hash_path(src) != job.input_hash:
             raise ReviewError(f"memory store {src} changed since the dream ran; re-run the dream, or pass --force "
                               "(force=True) to apply it anyway")
         backup_path: str | None = None
-        if (target.exists() or target.is_symlink()) and backup:
+        if more and job.backup_path and Path(job.backup_path).exists():
+            backup_path = job.backup_path  # the store before the dream; restore undoes every accept at once
+        elif (target.exists() or target.is_symlink()) and backup:
             stamp = now_iso().replace(":", "")
             bdir = job.dir / "backups" / stamp
             n = 2
@@ -300,9 +344,18 @@ def accept(job: DreamJob | str, only: Selection = None, exclude: Selection = Non
     job.review = "accepted" if not skipped else "partially_accepted"
     job.accepted_ops = applied
     job.applied_to = str(target)
+    job.applied_hash = hash_path(target)
     job.backup_path = backup_path
     job.save()
-    return AcceptResult(job.id, applied, skipped, str(target), backup_path, warnings)
+    return AcceptResult(job.id, applied, skipped, str(target), backup_path, warnings, left_out)
+
+
+def _insight_hint(job: DreamJob, left_out: list[str]) -> str:
+    if not left_out:
+        return ""
+    n = len(left_out)
+    return (f"; {n} insight{'s are' if n > 1 else ' is'} staged, apply with: agentdream accept {job.id} "
+            "--include-insights")
 
 
 def restore(job: DreamJob | str, to: str | os.PathLike[str] | None = None,

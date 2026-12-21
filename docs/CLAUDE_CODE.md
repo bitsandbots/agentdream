@@ -111,7 +111,7 @@ Tools:
 | `dream` | `memory`, `sessions`, `backend`, `model`, `instructions`, `out`, `wait` | Runs a dry-run dream; returns status, counts and the operation list. Missing arguments come from `.agentdream.toml`. |
 | `dream_status` | `job_id` | Status / phase / progress of a job (use with `wait: false`). |
 | `show_report` | `job_id`, `format` (`markdown` / `json`) | The report. |
-| `accept` | `job_id`, `only`, `exclude`, `to` | Applies (part of) a dream with a backup. |
+| `accept` | `job_id`, `only`, `exclude`, `include_insights`, `to` | Applies (part of) a dream with a backup. Insights are left staged unless `include_insights` is true or `only` names them. |
 | `discard` | `job_id` | Deletes the staged output. |
 | `list_dreams` | — | All jobs. |
 
@@ -128,8 +128,9 @@ agentdream install-claude-hook --memory notes/agent-memory --every 5
 agentdream install-claude-hook --local                  # .claude/settings.local.json (just you)
 agentdream install-claude-hook --user                   # ~/.claude/settings.json (all projects)
 agentdream install-claude-hook --safe                   # auto-apply merges and replacements only (see below)
-agentdream install-claude-hook --apply                  # apply everything automatically (backups are kept)
+agentdream install-claude-hook --apply                  # apply all but insights automatically (backups are kept)
 agentdream install-claude-hook --event Stop             # after every response instead of at session end
+agentdream install-claude-hook --no-notice              # no reminder at session start (see below)
 agentdream uninstall-claude-hook                        # remove it again (same --local / --user flags)
 ```
 
@@ -144,6 +145,14 @@ again updates the entry instead of adding a second one):
       {
         "hooks": [
           {"type": "command", "command": "/usr/bin/python3 -m agentdream hook --every 3", "timeout": 30}
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {"type": "command", "command": "/usr/bin/python3 -m agentdream hook --notice", "timeout": 5}
         ]
       }
     ]
@@ -170,6 +179,27 @@ The command uses the absolute path of the Python that ran the installer, so it w
    * marks the sessions as dreamed (a failed dream is retried with the next session, up to three times).
 4. Everything is logged to `<project>/.agentdream/hook.log`.
 
+### The reminder at the start of a session
+
+Staged corrections do nothing until someone reviews them, so when some are waiting the next session
+opens with one line:
+
+```text
+agentdream: 2 corrections and 1 insight are waiting for review. Type /dream to review them.
+```
+
+It is shown to you and is not added to Claude's context. It counts operations that were never applied or
+discarded, and only while the store is still the one the dream was made for (or the one its last accept
+wrote), so a change you can no longer apply is not announced. When nothing is waiting it prints nothing.
+
+```bash
+agentdream pending                                      # what is waiting, with the commands to review it
+agentdream pending --dismiss                            # stop announcing these; they can still be accepted
+```
+
+Hooks installed before 0.2.0 don't have the reminder: run `agentdream install-claude-hook` again with
+the same flags.
+
 Review what it did:
 
 ```bash
@@ -189,13 +219,15 @@ By default the hook only stages dreams. There are two ways to let it write:
 |---|---|---|---|
 | Review everything | *(none)* | nothing | every operation |
 | Safe auto-update | `--safe` | duplicate merges and stale-value replacements at confidence >= 0.75 | corrections, stance reversals, insights |
-| Apply everything | `--apply` | every operation | nothing |
+| Apply automatically | `--apply` | every operation except insights | insights |
 
 `--safe` is short for `--apply --apply-types merge,replace --apply-min-confidence 0.75`. The split
 follows what each kind of operation is based on. A merge or a replacement only reorganises what your
 notes already say: the same sentence twice, or two dated values where the newer one wins. A correction
 or a reversal rewrites a note on the strength of what a transcript appears to show, and an insight adds
-a note nobody wrote, so those wait for a person. You can set your own policy with the two flags, or in
+a note nobody wrote, so those wait for a person. `--apply` leaves insights staged too: in the
+[evaluation](BENCHMARK.md) one insight made a task take four times as many turns. To apply them as well, name every
+type: `--apply --apply-types merge,replace,correct,contradiction,insight`. You can set your own policy with the two flags, or in
 the config file:
 
 ```toml
@@ -211,7 +243,8 @@ What an automatic update does and does not do:
 * A backup of the store is taken before every write, in `.agentdream/jobs/<job-id>/backups/`;
   `agentdream restore <job-id> --jobs-dir .agentdream/jobs` puts it back.
 * The job is marked `partially_accepted`, and `hook.log` says how many operations were applied and how
-  many were left staged, with the command to review them.
+  many were left staged, with the command to review them. Accepting that job again adds what was left, as
+  long as the store has not changed since; `restore` then undoes both steps at once.
 * If the memory store changed while the dream ran, nothing is applied (the next dream picks it up).
 * If no operation meets the policy, nothing is written and the dream stays pending.
 * An operation that depends on a staged one is staged with it, so the store is never left half-updated.

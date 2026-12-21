@@ -51,6 +51,9 @@ LOG_MAX_BYTES = 1_000_000
 MAX_ATTEMPTS = 3
 #: default hook timeout written to settings.json (seconds; the hook itself returns in well under 1s)
 HOOK_TIMEOUT = 30
+#: the hook that announces staged changes; it only reads, so it gets a short timeout
+NOTICE_EVENT = "SessionStart"
+NOTICE_TIMEOUT = 5
 _OURS = re.compile(r"agentdream(?:\.exe)?[\"']?\s+hook(?:\s|$)")
 
 
@@ -379,6 +382,28 @@ def _run_hook(opts: HookOptions, payload: dict[str, Any], project: Path, log: Ho
     return 0
 
 
+def run_notice(opts: HookOptions, stdin: IO[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
+    """Entry point for ``agentdream hook --notice`` (``SessionStart``). Prints one ``systemMessage`` for the
+    user when staged changes wait for a review, otherwise nothing. Always returns 0."""
+    env = os.environ if environ is None else environ
+    try:
+        project = project_dir(read_payload(stdin), env)
+    except Exception:  # pragma: no cover - cwd vanished
+        return 0
+    try:
+        from .waiting import describe, waiting
+
+        settings = _settings(opts, project)
+        text = describe(waiting(settings.dream.get("jobs_dir") or project / STATE_DIRNAME / "jobs"))
+        if text:
+            has_skill = any(skill_path(scope, project).is_file() for scope in ("project", "user"))
+            todo = "Type /dream to review them." if has_skill else "Run `agentdream pending` to review them."
+            print(json.dumps({"systemMessage": f"agentdream: {text}. {todo}"}))
+    except Exception as exc:
+        HookLog(project / STATE_DIRNAME / LOG_NAME)(f"notice error: {type(exc).__name__}: {exc}")
+    return 0
+
+
 def run_worker(opts: HookOptions, project: Path) -> int:
     """Entry point for ``agentdream hook-worker``. Always returns 0."""
     log = HookLog(project / STATE_DIRNAME / LOG_NAME)
@@ -401,7 +426,7 @@ def run_worker(opts: HookOptions, project: Path) -> int:
 def _run_worker(opts: HookOptions, project: Path, log: HookLog) -> bool:
     """One dream over the waiting sessions. Returns True when a dream completed."""
     from .api import dream
-    from .review import accept, policy_split
+    from .review import accept, default_types, policy_split
 
     settings = _settings(opts, project)
     for w in settings.warnings:
@@ -448,6 +473,7 @@ def _run_worker(opts: HookOptions, project: Path, log: HookLog) -> bool:
         if apply and not job.operations:
             log("worker: the dream proposed no changes; nothing to apply")
         elif apply:
+            types = types or default_types()  # insights only when --apply-types names them
             meets, below = policy_split(job.operations, types, min_conf)
             if not meets:
                 log(f"worker: none of the {len(below)} operation(s) meet the auto-apply policy{policy}; nothing "
@@ -588,9 +614,10 @@ def temporary_environment(prefix: str | None = None, environ: Mapping[str, str] 
 
 def install(scope: str = "project", project: str | os.PathLike[str] | None = None, opts: HookOptions | None = None,
             event: str = "SessionEnd", path: str | os.PathLike[str] | None = None,
-            python: str | None = None) -> InstallResult:
+            python: str | None = None, notice: bool = True) -> InstallResult:
     """Add (or update) the agentdream hook in a Claude Code settings file. Idempotent; backs the
-    file up before changing it; other settings and hooks are left untouched."""
+    file up before changing it; other settings and hooks are left untouched. ``notice`` also adds a
+    ``SessionStart`` hook that says when staged changes wait for a review."""
     if event not in EVENTS:
         raise ValueError(f"event must be one of {', '.join(EVENTS)}")
     tool = None if python else temporary_environment()
@@ -605,9 +632,13 @@ def install(scope: str = "project", project: str | os.PathLike[str] | None = Non
     if not isinstance(hooks, dict):
         raise ValueError(f"{p}: 'hooks' must be an object; nothing was changed")
     command = hook_command(opts, python)
-    _strip_ours(hooks, EVENTS)  # one agentdream hook in total, for the chosen event
+    _strip_ours(hooks, (*EVENTS, NOTICE_EVENT))  # one dream hook in total, for the chosen event
     hooks.setdefault(event, []).append({"hooks": [{"type": "command", "command": command,
                                                    "timeout": HOOK_TIMEOUT}]})
+    if notice:
+        only = HookOptions(config=opts.config, jobs_dir=opts.jobs_dir)
+        hooks.setdefault(NOTICE_EVENT, []).append({"matcher": "startup|resume", "hooks": [
+            {"type": "command", "command": hook_command(only, python) + " --notice", "timeout": NOTICE_TIMEOUT}]})
     changed, backup = _write_settings(p, data, old)
     msg = (f"{'installed' if changed else 'already installed'}: {event} hook in {p}"
            + (f" (backup: {backup})" if backup else ""))
@@ -630,7 +661,7 @@ def uninstall(scope: str = "project", project: str | os.PathLike[str] | None = N
 
 
 __all__ = ["EVENTS", "FileLock", "HookLog", "HookOptions", "InstallResult", "default_memory", "hook_command",
-           "install", "is_agentdream_hook", "pending_sessions", "read_payload", "run_hook", "run_worker",
+           "install", "is_agentdream_hook", "pending_sessions", "read_payload", "run_hook", "run_notice", "run_worker",
            "settings_path", "uninstall"]
 
 

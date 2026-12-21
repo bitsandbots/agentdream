@@ -18,6 +18,10 @@ to run `pip install agentdream` (or `uv tool install agentdream`) and stop.
 If the user only wants to see what a dream does, run `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" demo` and summarise its output. It
 dreams over a bundled example in a new folder and changes nothing of theirs.
 
+Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" pending`. If changes from an earlier dream are waiting, offer to review those
+first: go to step 4 with the job ids it prints. If the user does not want them, run
+`"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" pending --dismiss` to stop the reminder.
+
 ## 2. Find the memory and the sessions
 
 Use what the user named. Otherwise:
@@ -63,13 +67,16 @@ redacted secret: that operation must be excluded or the secret restored by hand.
 Never accept without the user's explicit go-ahead in this conversation.
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id>                                   # everything
+"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id>                                   # everything except insights
+"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --include-insights                # insights too, only if the user wants them
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --only <op-id>,<op-id>            # chosen operations
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --exclude <op-id>                 # everything but
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --types merge,replace --min-confidence 0.75   # low-risk only
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" discard <job-id>                                  # throw the dream away
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" restore <job-id>                                  # undo an accept from its backup
 ```
+
+Accepting the same job again later adds more of its operations, as long as the store has not changed.
 
 After an accept, report the number of operations applied and the backup path it printed. If accept
 refuses because the store changed since the dream, re-run the dream rather than passing `--force`.

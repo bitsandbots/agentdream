@@ -16,6 +16,10 @@ Run `agentdream --version`. If it is missing, tell the user to run `pip install 
 If the user only wants to see what a dream does, run `agentdream demo` and summarise its output. It
 dreams over a bundled example in a new folder and changes nothing of theirs.
 
+Then run `agentdream pending`. If changes from an earlier dream are waiting (a session may have opened
+with a line saying so), offer to review those first: go to step 4 with the job ids it prints. If the
+user does not want them, `agentdream pending --dismiss` stops the reminder.
+
 ## 2. Find the memory and the sessions
 
 Use what the user named. Otherwise:
@@ -61,13 +65,16 @@ redacted secret: that operation must be excluded or the secret restored by hand.
 Never accept without the user's explicit go-ahead in this conversation.
 
 ```bash
-agentdream accept <job-id>                                   # everything
+agentdream accept <job-id>                                   # everything except insights
+agentdream accept <job-id> --include-insights                # insights too, only if the user wants them
 agentdream accept <job-id> --only <op-id>,<op-id>            # chosen operations
 agentdream accept <job-id> --exclude <op-id>                 # everything but
 agentdream accept <job-id> --types merge,replace --min-confidence 0.75   # low-risk only
 agentdream discard <job-id>                                  # throw the dream away
 agentdream restore <job-id>                                  # undo an accept from its backup
 ```
+
+Accepting the same job again later adds more of its operations, as long as the store has not changed.
 
 After an accept, report the number of operations applied and the backup path it printed. If accept
 refuses because the store changed since the dream, re-run the dream rather than passing `--force`.

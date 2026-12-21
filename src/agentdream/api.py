@@ -52,7 +52,8 @@ def dream(memory: str | os.PathLike[str], sessions: Sessions = None, backend: st
 
     ``dream(memory="./mem", sessions=["./logs"]).report`` -> report dict.
     With ``wait=False`` the job runs in a background thread (``job.status``, ``job.cancel()``,
-    ``job.wait()``). ``apply=True`` accepts all operations afterwards (with a backup).
+    ``job.wait()``). ``apply=True`` accepts the dream afterwards (with a backup), leaving insights
+    staged as :func:`agentdream.accept` does.
     """
     cfg = make_config(memory, sessions, backend, **options)
     job = DreamJob(cfg, pipeline=pipeline, backend=backend if isinstance(backend, LLMBackend) else None)
@@ -64,7 +65,8 @@ def dream(memory: str | os.PathLike[str], sessions: Sessions = None, backend: st
     if apply and job.status == "completed":
         from .review import accept
 
-        accept(job)
+        if not job.operations or any(o.type != "insight" for o in job.operations):
+            accept(job)
     return job
 
 
