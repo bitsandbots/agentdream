@@ -32,7 +32,17 @@ Use what the user named. Otherwise:
 * Memory, in this order: `~/.claude/projects/<project>/memory/` if it exists, else `CLAUDE.md`,
   else `.claude/CLAUDE.md`.
 
-If there are no session files, say so and stop: a dream needs transcripts to verify notes against.
+If there are no session files, a dream has nothing to verify notes against. Run the read-only check
+instead, tell the user what it found, and stop:
+
+```bash
+agentdream check --memory <memory> --repo <project>
+```
+
+It reports duplicates, conflicting values, and backticked paths and commands that are not in the
+repository. Use it too when the user only asks whether their notes are still right. It never edits
+anything: propose the edits yourself, and say "not found" rather than "wrong", since a path can live
+elsewhere.
 
 ## 3. Run a dry-run dream
 

@@ -121,6 +121,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", "-o", help="output directory for the new store + report")
     p.add_argument("--json", action="store_true", help="print the job as JSON")
 
+    p = sub.add_parser("check", help="read-only report on a memory store: duplicates, conflicts, missing paths, "
+                                      "dead commands (exit 1 when it finds something)")
+    p.add_argument("--memory", "-m", help="memory store (default: `memory` in the config, then CLAUDE.md)")
+    p.add_argument("--memory-format", default=None)
+    p.add_argument("--repo", default=".", help="repository that paths and commands are checked against (default: .)")
+    p.add_argument("--json", action="store_true")
+    _common(p)
+
     p = sub.add_parser("status", help="show job status (latest job if none given)")
     p.add_argument("job", nargs="?")
     p.add_argument("--json", action="store_true")
@@ -394,6 +402,20 @@ def _run(args: argparse.Namespace) -> int:
         elif not args.json:
             print(f"  dry run: nothing applied. Next: agentdream accept {job.id}  |  agentdream discard {job.id}")
         return 0
+
+    if args.cmd == "check":
+        from .api import make_config
+        from .check import check
+        from .claude_hook import default_memory
+
+        settings = _settings(args, {k: v for k, v in (("memory_format", args.memory_format),) if v})
+        store = args.memory or settings.dream.get("memory") or default_memory(Path(args.repo))
+        if not store:
+            raise ValueError("no memory store: pass --memory, or run this where CLAUDE.md is")
+        opts = {k: v for k, v in settings.dream.items() if k not in ("memory", "sessions", "backend")}
+        found = check(store, args.repo, opts.get("memory_format"), make_config(str(store), **opts))
+        print(json.dumps(found.to_dict(), indent=2) if args.json else found.render(), end="\n" if args.json else "")
+        return 0 if found.clean else 1
 
     if args.cmd == "status":
         job = _job_or_latest(args.job, _jobs_dir(args))

@@ -242,7 +242,7 @@ stateDiagram-v2
 | `__init__.py` | Public API re-exports (`dream`, `accept`, `DreamJob`, `Pipeline`, registries, models, ...). |
 | `__main__.py` | `python -m agentdream` → `cli.main`. |
 | `api.py` | `dream()` / `dream_async()` / `make_config()`: build a `DreamConfig`, run a `DreamJob`, optional apply. |
-| `cli.py` | argparse CLI: `dream`, `status`, `list`, `show`, `accept`, `discard`, `restore`, `pending`, `cancel`, `schedule`, `serve-mcp`, `config`, `hook`, `install-claude-hook`, `uninstall-claude-hook`. |
+| `cli.py` | argparse CLI: `dream`, `check`, `status`, `list`, `show`, `accept`, `discard`, `restore`, `pending`, `cancel`, `schedule`, `serve-mcp`, `config`, `hook`, `install-claude-hook`, `uninstall-claude-hook`. |
 | `config.py` | Config discovery (`.agentdream.toml`, `[tool.agentdream]`, user file), env vars, type coercion, precedence, source tracking. |
 | `_toml.py` | `tomllib` → `tomli` → built-in TOML-subset parser (Python 3.10 without extras). |
 | `context.py` | `DreamConfig` (all options), `DreamContext` (state shared by phases), `DreamCanceled`, `DreamLimitError`, sentence index. |
@@ -268,6 +268,7 @@ stateDiagram-v2
 | `jobs.py` | `DreamJob`: statuses, background thread, cancel (in-process and via `job.json`), persisted state, results. |
 | `review.py` | `accept` (all / `only` / `exclude` with dependency closure, a `types` / `min_confidence` policy, backup, lock, atomic swap with rollback), `discard`, `restore`. |
 | `report.py` | Report sections and counts, markdown rendering, unified diff (per file for text stores). |
+| `check.py` | `check(memory, repo)`: the consolidate rules plus a look at the repository for backticked paths and commands. Stages and writes nothing. |
 | `waiting.py` | `waiting(jobs_dir)`: staged operations nobody applied, discarded or dismissed, for `agentdream pending` and the `SessionStart` notice. Reads the JSON files only. |
 | `scheduler.py` | Idle / interval / every-N-sessions triggers with persisted state and injectable clock. |
 | `claude_hook.py` | Claude Code hook: stdin payload, gating, locks, detached worker, auto-apply policy, settings.json installer; installer for the `/dream` skill. |

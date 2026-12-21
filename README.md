@@ -53,6 +53,16 @@ agentdream discard <job-id>              # ...or throw it away
 agentdream restore <job-id>              # undo an accept: put the backup back
 ```
 
+No transcripts at hand? `agentdream check` reads the notes alone and changes nothing:
+
+```bash
+agentdream check --memory CLAUDE.md --repo .
+```
+
+It lists duplicate notes, different values for one subject, and backticked paths and commands (`make`,
+`npm run`, scripts) that the repository does not have. It exits 1 when it finds something, so it can be a
+CI step; add `--json` for machine-readable output. When it cannot tell, it says nothing.
+
 Point it at your own agent: `--memory` takes a markdown folder or file, a JSON/JSONL file or folder, a
 SQLite database or `stancelog:<path>`; `--sessions` takes transcript files, folders or globs (generic
 `{"role", "content"}` JSONL, Claude Code session files, OpenAI-style message JSON, or plain
