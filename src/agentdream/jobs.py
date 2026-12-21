@@ -98,7 +98,9 @@ class DreamJob:
         self.store_path: str | None = None
         self.accepted_ops: list[str] = []
         self.applied_to: str | None = None
+        self.applied_hash: str | None = None  # of the store right after the last accept
         self.backup_path: str | None = None
+        self.dismissed = False  # no longer announced as waiting; it can still be accepted
         self.pid: int | None = None
         self._pipeline = pipeline
         self._backend = backend
@@ -124,7 +126,9 @@ class DreamJob:
             "progress": round(self.progress, 3),
             "phase": self.phase, "error": self.error, "warnings": self.warnings, "counts": self.counts,
             "input_hash": self.input_hash, "out_dir": str(self.out_dir), "store_path": self.store_path,
-            "accepted_ops": self.accepted_ops, "applied_to": self.applied_to, "backup_path": self.backup_path,
+            "accepted_ops": self.accepted_ops, "applied_to": self.applied_to,
+            "applied_hash": self.applied_hash, "backup_path": self.backup_path,
+            "dismissed": self.dismissed,
             "pid": self.pid, "cancel_requested": self._cancel.is_set() or self._file_cancel_flag(),
             "config": self._shown_config(),
         }
@@ -209,7 +213,7 @@ class DreamJob:
         job = cls(DreamConfig.from_dict(d.get("config") or {}), job_id=d["id"], jobs_dir=jd)
         for k in ("status", "review", "created_at", "created_ns", "started_at", "finished_at", "progress", "phase",
                   "error", "warnings", "counts", "input_hash", "store_path", "accepted_ops", "applied_to",
-                  "backup_path", "pid"):
+                  "applied_hash", "backup_path", "dismissed", "pid"):
             if k in d:
                 setattr(job, k, d[k])
         job.out_dir = Path(d.get("out_dir") or job.dir / "output")

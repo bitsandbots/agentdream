@@ -302,7 +302,7 @@ def dreamed_memory(work: Path, name: str, backend: str, model: str | None) -> tu
         if job.status != "completed":
             raise RuntimeError(f"dream with {backend} {job.status}: {job.error}")
         if job.operations:
-            accept(job, to="CLAUDE.after.md")
+            accept(job, to="CLAUDE.after.md", include_insights=True)
             text = Path("CLAUDE.after.md").read_text(encoding="utf-8")
         else:
             text = MEMORY

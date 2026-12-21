@@ -139,6 +139,9 @@ def render_markdown(report: dict[str, Any], ops: list[Operation]) -> str:
         "`agentdream discard " + report["job_id"] + "`.",
         "",
     ]
+    if c["insights"]:
+        lines += [f"An accept leaves the {c['insights']} insight(s) out unless you add `--include-insights` "
+                  "or name them.", ""]
     for key, title, _pred in SECTIONS:
         ids = report["sections"].get(key, [])
         lines.append(f"## {title} ({len(ids)})")

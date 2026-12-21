@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -54,7 +55,7 @@ def _dream_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--redact-pattern", action="append", default=None, metavar="REGEX",
                    help="extra regex to redact (repeatable)")
     p.add_argument("--apply", action="store_true", default=None,
-                   help="accept all operations right away (backup is still made)")
+                   help="accept right away, except insights (a backup is still made)")
     _common(p)
 
 
@@ -77,6 +78,19 @@ def cli_dream_values(a: argparse.Namespace) -> dict[str, Any]:
         if v and not str(v).startswith("stancelog:"):
             vals[k] = str(Path(os.path.expanduser(str(v))).absolute())
     return {k: v for k, v in vals.items() if v is not None}
+
+
+def _jobs_flag(args: argparse.Namespace) -> str:
+    jd = getattr(args, "jobs_dir", None)
+    return f" --jobs-dir {shlex.quote(str(jd))}" if jd else ""
+
+
+def _insights_left(job_id: str, n: int, flag: str) -> str:
+    """The line that says insights were held back and how to add them ("" when there are none)."""
+    if not n:
+        return ""
+    return (f"\n{n} insight{'s' if n > 1 else ''} left staged. To add {'them' if n > 1 else 'it'}: "
+            f"agentdream accept {job_id}{flag} --include-insights")
 
 
 def _scope_args(p: argparse.ArgumentParser) -> None:
@@ -131,8 +145,15 @@ def build_parser() -> argparse.ArgumentParser:
                                    "(merge, replace, correct, insight, contradiction)")
     p.add_argument("--min-confidence", type=float, default=None,
                    help="apply only operations at or above this confidence (0-1)")
+    p.add_argument("--include-insights", action="store_true",
+                   help="also apply insights: new notes nobody wrote, left staged by default")
     p.add_argument("--no-backup", action="store_true")
     p.add_argument("--force", action="store_true", help="apply even if the store changed since the dream")
+    _common(p)
+
+    p = sub.add_parser("pending", help="list staged changes that still wait for a review")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--dismiss", action="store_true", help="stop announcing them (they can still be accepted)")
     _common(p)
 
     p = sub.add_parser("discard", help="discard a dream's staged output")
@@ -181,6 +202,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("hook", help="Claude Code hook entry point (reads hook JSON on stdin; always exits 0)")
     hook_opts(p)
+    p.add_argument("--notice", action="store_true",
+                   help="SessionStart: only say when staged changes wait for a review")
     p = sub.add_parser("hook-worker", help=argparse.SUPPRESS)
     hook_opts(p)
     p.add_argument("--project", required=True)
@@ -203,6 +226,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--backend", "-b", default=None, help="backend for hook dreams (default: from config)")
     p.add_argument("--model", default=None)
     p.add_argument("--config", help="config file the hook should use")
+    p.add_argument("--no-notice", action="store_true",
+                   help="don't say at session start that staged changes wait for a review")
 
     p = sub.add_parser("uninstall-claude-hook", help="remove the agentdream hook from Claude Code settings")
     _scope_args(p)
@@ -276,7 +301,7 @@ def _types(value: str | None) -> list[str] | None:
 def _hook_main(argv: list[str]) -> int:
     """Hooks must never fail or block the Claude session (exit code 2 would block a Stop hook),
     so even argument errors end in exit 0 with a log line."""
-    from .claude_hook import HookLog, HookOptions, run_hook, run_worker
+    from .claude_hook import HookLog, HookOptions, run_hook, run_notice, run_worker
 
     try:
         args = build_parser().parse_args(argv)
@@ -288,7 +313,7 @@ def _hook_main(argv: list[str]) -> int:
                        apply_types=_types(args.apply_types), apply_min_confidence=args.apply_min_confidence)
     try:
         if args.cmd == "hook":
-            return run_hook(opts)
+            return run_notice(opts) if args.notice else run_hook(opts)
         return run_worker(opts, Path(args.project))
     except BaseException:  # pragma: no cover - run_hook/run_worker already catch everything
         return 0
@@ -357,11 +382,15 @@ def _run(args: argparse.Namespace) -> int:
                 print(f"  error: {job.error}", file=sys.stderr)
         if job.status != "completed":
             return 1
-        if args.apply:
+        if args.apply and job.operations and all(o.type == "insight" for o in job.operations):
+            if not args.json:
+                print("nothing applied" + _insights_left(job.id, len(job.operations), _jobs_flag(args)))
+        elif args.apply:
             res = accept(job)
             if not args.json:
                 print(f"applied {len(res.applied_ops)} operation(s) to {res.target}" +
-                      (f" (backup: {res.backup})" if res.backup else ""))
+                      (f" (backup: {res.backup})" if res.backup else "") +
+                      _insights_left(job.id, len(res.insights_left_out), _jobs_flag(args)))
         elif not args.json:
             print(f"  dry run: nothing applied. Next: agentdream accept {job.id}  |  agentdream discard {job.id}")
         return 0
@@ -398,17 +427,45 @@ def _run(args: argparse.Namespace) -> int:
             print(job.report_md)
         return 0
 
+    if args.cmd == "pending":
+        from .jobs import default_jobs_dir
+        from .waiting import describe, waiting
+
+        items = waiting(_jobs_dir(args) or default_jobs_dir())
+        if args.dismiss:
+            for item in items:
+                job = DreamJob.load(item.job_id, _jobs_dir(args))
+                job.dismissed = True
+                job.save()
+        if args.json:
+            print(json.dumps([item.to_dict() for item in items], indent=2))
+        elif not items:
+            print("nothing is waiting for review")
+        elif args.dismiss:
+            print(f"dismissed {len(items)} job(s); `agentdream list` still shows them")
+        else:
+            print(describe(items))
+            for item in items:
+                print(f"\n{item.job_id}  ({item.memory})")
+                for o in item.operations:
+                    print(f"  {o['id']}  {o['summary']}")
+                print(f"  read it: agentdream show {item.job_id}{_jobs_flag(args)}   "
+                      f"apply some: agentdream accept {item.job_id}{_jobs_flag(args)} --only OP_ID,...")
+            print(f"\nstop announcing these: agentdream pending{_jobs_flag(args)} --dismiss")
+        return 0
+
     if args.cmd == "accept":
         from .review import accept
 
         res = accept(args.job, only=args.only, exclude=args.exclude, to=args.to, backup=not args.no_backup,
                      force=args.force, jobs_dir=_jobs_dir(args), types=args.types,
-                     min_confidence=args.min_confidence)
+                     min_confidence=args.min_confidence, include_insights=args.include_insights)
         for w in res.warnings:
             print(f"note: {w}")
         print(f"applied {len(res.applied_ops)} operation(s) to {res.target}" +
               (f"; skipped {len(res.skipped_ops)}" if res.skipped_ops else "") +
-              (f"; backup at {res.backup}" if res.backup else ""))
+              (f"; backup at {res.backup}" if res.backup else "") +
+              _insights_left(res.job_id, len(res.insights_left_out), _jobs_flag(args)))
         return 0
 
     if args.cmd == "discard":
@@ -497,7 +554,8 @@ def _run(args: argparse.Namespace) -> int:
             memory=_abs(args.memory) if args.memory and not args.memory.startswith("stancelog:") else args.memory,
             every=args.every, apply=applying or None, config=_abs(args.config), backend=args.backend,
             model=args.model, apply_types=apply_types, apply_min_confidence=min_conf)
-        installed = install(args.scope, Path.cwd(), hook_opts, event=args.event, path=args.settings)
+        installed = install(args.scope, Path.cwd(), hook_opts, event=args.event, path=args.settings,
+                            notice=not args.no_notice)
         print(installed.message)
         print(f"  command: {installed.command}")
         if not applying:
@@ -508,7 +566,7 @@ def _run(args: argparse.Namespace) -> int:
             mode = ("APPLY automatically only " + " and ".join(x for x in limits if x)
                     + " (backups are kept); everything else is staged for review")
         else:
-            mode = "APPLY automatically (backups are kept)"
+            mode = "APPLY automatically, except insights (backups are kept)"
         print(f"  mode: {mode}; every {args.every or 1} session(s)")
         print("  log: <project>/.agentdream/hook.log   review: agentdream list --jobs-dir <project>/.agentdream/jobs")
         print("  tip: add .agentdream/ to your .gitignore. Remove with: agentdream uninstall-claude-hook"

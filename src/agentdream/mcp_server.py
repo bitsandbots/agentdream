@@ -38,9 +38,11 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "dream_status", "description": "Status of a dream job (pending/running/completed/failed/canceled).",
      "inputSchema": {"type": "object", "properties": {"job_id": _STR}, "required": ["job_id"]}},
     {"name": "accept", "description": "Apply a completed dream to the memory store (backs up the original first). "
-                                      "Optionally only some operations.",
+                                      "Optionally only some operations. Insights (new notes) are left staged "
+                                      "unless include_insights is true or `only` names them.",
      "inputSchema": {"type": "object", "properties": {
          "job_id": _STR, "only": {"type": "array", "items": _STR}, "exclude": {"type": "array", "items": _STR},
+         "include_insights": {"type": "boolean", "default": False},
          "to": {"type": "string", "description": "Write to this location instead of the original store"}},
          "required": ["job_id"]}},
     {"name": "discard", "description": "Discard a dream's staged output.",
@@ -105,7 +107,8 @@ class MCPServer:
     def _accept(self, a: dict) -> Any:
         from .review import accept
 
-        return accept(self._load(a["job_id"]), only=a.get("only"), exclude=a.get("exclude"), to=a.get("to")).to_dict()
+        return accept(self._load(a["job_id"]), only=a.get("only"), exclude=a.get("exclude"), to=a.get("to"),
+                      include_insights=bool(a.get("include_insights"))).to_dict()
 
     def _discard(self, a: dict) -> Any:
         from .review import discard

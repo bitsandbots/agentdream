@@ -45,7 +45,8 @@ On your own agent's memory:
 ```bash
 agentdream dream --memory ./memory --sessions "./logs/*.jsonl"     # dry run: nothing is changed
 agentdream show <job-id>                 # the report: what changed, why, with transcript citations
-agentdream accept <job-id>               # apply it (the original is backed up first)
+agentdream accept <job-id>               # apply it, except insights (the original is backed up first)
+agentdream accept <job-id> --include-insights                        # ...and the new notes it suggests
 agentdream accept <job-id> --only correct-2ec6281c,merge-a91fbf3a     # ...or just some operations
 agentdream accept <job-id> --types merge,replace --min-confidence 0.75  # ...or just the low-risk ones
 agentdream discard <job-id>              # ...or throw it away
@@ -309,7 +310,9 @@ by default: results land in `.agentdream/jobs/` for `agentdream list` / `show` /
 
 To keep memory up to date without reviewing every dream, add `--safe`: duplicate merges and stale-value
 replacements are applied automatically (with a backup), while corrections and insights, which rest on a
-reading of a transcript, stay staged for you. `--apply` applies everything.
+reading of a transcript, stay staged for you. `--apply` applies everything
+except insights. When changes are waiting, the next session opens with one line that says so
+(`agentdream pending` lists them; `--no-notice` turns the line off).
 
 ```bash
 agentdream install-claude-hook --every 3 --safe

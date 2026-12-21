@@ -3,7 +3,7 @@
 # Runs an installed agentdream if there is one; otherwise runs the published package through uvx or
 # pipx (the first run downloads it from PyPI); otherwise says how to install it.
 set -u
-MIN="agentdream>=0.1.4"
+MIN="agentdream>=0.2.0"
 if command -v agentdream >/dev/null 2>&1; then
   exec agentdream "$@"
 fi
