@@ -231,3 +231,77 @@ def test_llm_flag_with_two_targets_never_deletes(tmp_path):
     job = dream(mem, [s], backend=OneShot())
     (flag,) = [o for o in job.operations if o.origin == "oneshot"]
     assert not flag.changes_store and len(final_contents(job)) == 2
+
+
+def test_dated_numeric_threshold_notes_replace_older_value(tmp_path):
+    """Non-copula numeric/threshold facts with the same qualified subject replace older dated values."""
+    mem, s = _ws(tmp_path, [
+        "CI fails below 80% test coverage. (2025-10-01)",
+        "CI fails below 90% test coverage. (2026-02-01)",
+        "Rate limiter throttles above 100 requests per minute. (2025-05-01)",
+        "Rate limiter throttles above 250 requests per minute. (2026-01-15)",
+        "Sessions expire after 30 minutes. (2025-06-01)",
+        "Sessions expire after 60 minutes. (2026-03-01)",
+    ], {"1.jsonl": ["unrelated chatter"]})
+    job = dream(mem, [s])
+    replaces = [o for o in job.operations if o.type == "replace"]
+    assert len(replaces) == 3
+    final = final_contents(job)
+    assert final == [
+        "CI fails below 90% test coverage. (2026-02-01)",
+        "Rate limiter throttles above 250 requests per minute. (2026-01-15)",
+        "Sessions expire after 60 minutes. (2026-03-01)",
+    ]
+
+
+def test_dated_numeric_threshold_notes_distinct_qualifiers_do_not_conflict(tmp_path):
+    """Distinct post-number qualifiers keep both notes rather than treating them as the same fact."""
+    mem, s = _ws(tmp_path, [
+        "CI fails below 80% branch coverage. (2025-10-01)",
+        "CI fails below 90% line coverage. (2026-02-01)",
+    ], {"1.jsonl": ["unrelated chatter"]})
+    job = dream(mem, [s])
+    assert not [o for o in job.operations if o.type == "replace"]
+    assert len(final_contents(job)) == 2
+
+
+@pytest.mark.parametrize("older, newer", [
+    # numbers and letters that name a thing
+    ("Step 1 of the release checklist is tagging.", "Step 2 of the release checklist is publishing."),
+    ("Team A is based in Berlin.", "Team B is based in Oslo."),
+    ("The owner of service A is Dana.", "The owner of service B is Lee."),
+    ("Team A has 4 engineers.", "Team B has 6 engineers."),
+    ("See ticket 4821 for the login bug.", "See ticket 5120 for the login bug."),
+    ("Deploy to server 1 on Mondays.", "Deploy to server 2 on Mondays."),
+    ("We support Python 3.10 in CI.", "We support Python 3.13 in CI."),
+    ("Retry on 500 errors.", "Retry on 503 errors."),
+    ("Archive everything after 2023 releases.", "Archive everything after 2024 releases."),
+    # words that name a thing
+    ("The staging server of the billing cluster is db-1.", "The production server of the billing cluster is db-9."),
+    ("The first step of the release checklist is tagging.", "The second step of the release checklist is publishing."),
+    ("The read timeout for the API gateway is 30 seconds.", "The write timeout for the API gateway is 60 seconds."),
+    ("Region us-east allows 100 instances.", "Region eu-west allows 50 instances."),
+    ("Pool keeps at least 2 connections.", "Pool keeps at most 20 connections."),
+])
+def test_notes_about_different_things_are_never_a_stale_value(tmp_path, older, newer):
+    """Two notes of one shape about different things both stay, however recent the second one is."""
+    notes = [f"{older} (2025-01-01)", f"{newer} (2026-01-01)"]
+    mem, s = _ws(tmp_path, notes, {"1.jsonl": ["unrelated chatter"]})
+    job = dream(mem, [s])
+    assert not job.operations and final_contents(job) == notes
+
+
+def test_a_vague_note_does_not_link_two_different_things(tmp_path):
+    """"The server" could be A or B, so it must not pull both into one group and delete them."""
+    notes = ["The host of the cache server is db-1. (2025-01-01)", "The host of cache server A is db-2. (2025-06-01)",
+             "The host of cache server B is db-3. (2026-01-01)"]
+    mem, s = _ws(tmp_path, notes, {"1.jsonl": ["unrelated chatter"]})
+    assert final_contents(dream(mem, [s])) == notes
+
+
+@pytest.mark.parametrize("dates", [("", ""), ("", " (2026-01-01)"), (" (2026-01-01)", " (2026-01-01)")])
+def test_measured_values_without_two_different_dates_are_left_alone(tmp_path, dates):
+    """Nothing says which of the two values is current, so neither note is removed."""
+    notes = [f"Sessions expire after {n} minutes.{d}" for n, d in zip((30, 60), dates, strict=True)]
+    mem, s = _ws(tmp_path, notes, {"1.jsonl": ["unrelated chatter"]})
+    assert final_contents(dream(mem, [s])) == notes

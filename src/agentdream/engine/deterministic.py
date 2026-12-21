@@ -20,6 +20,7 @@ to the all-pairs formulation; only the work is skipped.
 from __future__ import annotations
 
 import heapq
+import itertools
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
@@ -41,6 +42,7 @@ from ..text import (
     fold,
     is_negated,
     jaccard,
+    measured_value,
     negated_slots,
     normalize,
     numbers,
@@ -51,6 +53,7 @@ from ..text import (
     slots,
     strip_dates,
     strip_markup,
+    subject_words,
     token_set,
     values_conflict,
 )
@@ -89,7 +92,11 @@ def _substituted(a: str, b: str, ta: frozenset[str], tb: frozenset[str]) -> bool
     spelling variants don't count; only an aligned swap of unrelated words on both sides does."""
     if not (ta - tb) or not (tb - ta):
         return False
-    la, lb = content_tokens(a), content_tokens(b)
+    return _swapped(content_tokens(a), content_tokens(b), ta, tb)
+
+
+def _swapped(la: list[str], lb: list[str], ta: frozenset[str], tb: frozenset[str]) -> bool:
+    """Whether aligning the two word lists swaps unrelated words, each absent from the other side."""
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, la, lb, autojunk=False).get_opcodes():
         if tag != "replace":
             continue
@@ -285,6 +292,29 @@ def _merge_duplicates(ctx: DreamContext) -> None:
         ctx.add_op(op)
 
 
+def _different_things(a: Claim, b: Claim) -> bool:
+    """Subjects of one shape that name different things: "team a" / "team b", "step 1 of the release" /
+    "step 2 of the release", "the read timeout" / "the write timeout". Their values cannot conflict."""
+    la, lb = subject_words(a.subject_text), subject_words(b.subject_text)
+    return _swapped(la, lb, frozenset(la), frozenset(lb))
+
+
+def _value_updates(entries: list[MemoryEntry]) -> list[tuple[int, int]]:
+    """Pairs of notes that are the same sentence apart from one measured value. Both must be dated, on
+    different dates: without that nothing says which value is current."""
+    groups: dict[str, list[int]] = {}
+    for i, e in enumerate(entries):
+        mv = measured_value(e.content)
+        if mv is not None and parse_timestamp(_when(e)) is not None:
+            groups.setdefault(mv[0], []).append(i)
+    out = []
+    for members in groups.values():
+        stamps = {parse_timestamp(_when(entries[i])) for i in members}
+        if len(stamps) == len(members) > 1:
+            out += list(itertools.pairwise(members))
+    return out
+
+
 def _memory_conflicts(ctx: DreamContext) -> None:
     entries = list(ctx.entries)
     claims = [_main_claim(e) for e in entries]
@@ -297,8 +327,10 @@ def _memory_conflicts(ctx: DreamContext) -> None:
             if ci.polarity != cj.polarity:
                 pref_pairs.append((i, j))
         # facts: same stance + different value, or opposite stance + same value
-        elif (ci.polarity == cj.polarity) == values_conflict(ci, cj):
+        elif (ci.polarity == cj.polarity) == values_conflict(ci, cj) and not _different_things(ci, cj):
             fact_pairs.append((i, j))
+    updates = _value_updates(entries)
+    fact_pairs += [p for p in updates if p not in fact_pairs]
     used: set[int] = set()
     for group in _components(len(entries), pref_pairs):
         group = [g for g in group if g not in used]
@@ -356,6 +388,9 @@ def _memory_conflicts(ctx: DreamContext) -> None:
         group = [g for g in group if g not in used]
         if len(group) < 2:
             continue
+        facts = [c for c in (claims[k] for k in group) if c is not None and c.kind == "fact"]
+        if any(_different_things(x, y) for x, y in itertools.combinations(facts, 2)):
+            continue  # linked only through a vaguer note ("the server" / "server a" / "server b"): leave all
         used.update(group)
         ordered = sorted(group, key=lambda k: DreamContext.recency_key(entries[k]))
         newest = entries[ordered[-1]]
@@ -364,7 +399,9 @@ def _memory_conflicts(ctx: DreamContext) -> None:
         kept = newest.copy()
         kept.metadata = {**kept.metadata, "supersedes": [
             {"id": e.id, "content": e.content, "when": _when(e) or None} for e in stale]}
-        opposite = any(_claim(claims, k).polarity != _claim(claims, ordered[-1]).polarity for k in ordered[:-1])
+        # notes joined by _value_updates may have no claim; they are the same sentence, so never opposite
+        stances = {c.polarity for c in (claims[k] for k in ordered) if c is not None}
+        opposite = len(stances) > 1
         op = Operation(
             id=Operation.make_id("replace", [e.id for e in stale] + [newest.id], [newest.content]),
             type="replace",

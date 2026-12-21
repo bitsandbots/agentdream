@@ -299,6 +299,7 @@ class Claim:
     polarity: int = 1  # +1 positive, -1 negative
     slots: dict[str, set[str]] = field(default_factory=dict)
     object_text: str = ""
+    subject_text: str = ""  # facts: the subject as written (folded), in word order
 
     def same_subject(self, other: Claim) -> bool:
         if not self.subject or not other.subject:
@@ -407,8 +408,50 @@ def parse_claim(sentence: str) -> Claim | None:
             right_clean = re.sub(r"^(?:not|never|no longer|actually|really|now|currently|just)\s+", "", right)
             right_clean = re.sub(r"\s+(?:now|currently|nowadays|these days|today|instead|anymore)$", "", right_clean)
             return Claim(sentence, "fact", subj, _core(left) or subj, right_clean, token_set(right_clean),
-                         -1 if neg else 1, slots(right_clean))
+                         -1 if neg else 1, slots(right_clean), subject_text=left)
     return None
+
+
+def subject_words(text: str) -> list[str]:
+    """Words that name a subject, in order: content words plus the labels ``content_tokens`` drops as
+    stopwords, i.e. a single letter right after a content word ("team a", "service b")."""
+    out: list[str] = []
+    after_word = False
+    for t in tokens(text):
+        t = t.strip(".'")
+        if len(t) == 1 and t.isalpha() and after_word:
+            out.append(t)
+            after_word = False
+            continue
+        after_word = bool(t) and t not in STOPWORDS and t not in NEGATIONS
+        if after_word:
+            out.append(stem(t))
+    return out
+
+
+#: a limit, duration or interval: the number after one of these is a value, not a name. "on", "in", "for"
+#: and "to" are left out on purpose ("retry on 503 errors", "see the notes for 2025 planning").
+_MEASURED = re.compile(
+    r"\b(?:above|below|under|over|after|within|every|exceeds?|at least|at most|up to|(?:more|less|fewer) than)\s+$")
+_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+@lru_cache(maxsize=_CACHE)
+def measured_value(text: str) -> tuple[str, str] | None:
+    """``(sentence with the number blanked, number)`` for a note that states one measured value, such as
+    "CI fails below 80% test coverage." or "Sessions expire after 30 minutes."; else None.
+
+    Two notes with the same first part differ only in the value. A number that names a thing ("ticket
+    4821", "server 1", "Python 3.10") follows a noun, not a limit word, so it is never a value here."""
+    t = " ".join(fold(strip_dates(strip_markup(text))).split()).rstrip(" .!")
+    found = list(_NUM.finditer(t))
+    if len(found) != 1 or t.endswith("?"):
+        return None
+    m = found[0]
+    before, after = t[: m.start()], t[m.end():]
+    if not _MEASURED.search(before) or not re.match(r"%|\s*[a-z]", after) or _YEAR.fullmatch(m.group(0)):
+        return None
+    return f"{before}#{after}", m.group(0)
 
 
 def claims_in(text: str) -> list[Claim]:
