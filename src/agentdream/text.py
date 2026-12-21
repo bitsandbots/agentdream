@@ -299,6 +299,7 @@ class Claim:
     polarity: int = 1  # +1 positive, -1 negative
     slots: dict[str, set[str]] = field(default_factory=dict)
     object_text: str = ""
+    subject_text: str = ""  # facts: the subject as written (folded), in word order
 
     def same_subject(self, other: Claim) -> bool:
         if not self.subject or not other.subject:
@@ -407,28 +408,50 @@ def parse_claim(sentence: str) -> Claim | None:
             right_clean = re.sub(r"^(?:not|never|no longer|actually|really|now|currently|just)\s+", "", right)
             right_clean = re.sub(r"\s+(?:now|currently|nowadays|these days|today|instead|anymore)$", "", right_clean)
             return Claim(sentence, "fact", subj, _core(left) or subj, right_clean, token_set(right_clean),
-                         -1 if neg else 1, slots(right_clean))
-
-    # Facts expressed with an action/threshold verb and a single numeric value, e.g.
-    # "CI fails below 80% test coverage." or "Sessions expire after 30 minutes."
-    if not raw.endswith("?"):
-        num_matches = list(_NUM.finditer(text))
-        if len(num_matches) == 1:
-            nm = num_matches[0]
-            left = re.sub(r"^(?:that|note that|remember that|remember:|fact:)\s+", "", text[: nm.start()]).strip()
-            val = nm.group(0)
-            after = text[nm.end():]
-            if after.startswith("%"):
-                val += "%"
-                after = after[1:]
-            right = after.strip().rstrip(".!")
-            left_toks = token_set(left)
-            subj = token_set(f"{left} {right}")
-            if left_toks and len(subj) >= 2:
-                neg = any(t in NEGATIONS for t in tokens(text))
-                return Claim(sentence, "fact", subj, _core(left) or left_toks, val, token_set(val),
-                             -1 if neg else 1, slots(val))
+                         -1 if neg else 1, slots(right_clean), subject_text=left)
     return None
+
+
+def subject_words(text: str) -> list[str]:
+    """Words that name a subject, in order: content words plus the labels ``content_tokens`` drops as
+    stopwords, i.e. a single letter right after a content word ("team a", "service b")."""
+    out: list[str] = []
+    after_word = False
+    for t in tokens(text):
+        t = t.strip(".'")
+        if len(t) == 1 and t.isalpha() and after_word:
+            out.append(t)
+            after_word = False
+            continue
+        after_word = bool(t) and t not in STOPWORDS and t not in NEGATIONS
+        if after_word:
+            out.append(stem(t))
+    return out
+
+
+#: a limit, duration or interval: the number after one of these is a value, not a name. "on", "in", "for"
+#: and "to" are left out on purpose ("retry on 503 errors", "see the notes for 2025 planning").
+_MEASURED = re.compile(
+    r"\b(?:above|below|under|over|after|within|every|exceeds?|at least|at most|up to|(?:more|less|fewer) than)\s+$")
+_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
+@lru_cache(maxsize=_CACHE)
+def measured_value(text: str) -> tuple[str, str] | None:
+    """``(sentence with the number blanked, number)`` for a note that states one measured value, such as
+    "CI fails below 80% test coverage." or "Sessions expire after 30 minutes."; else None.
+
+    Two notes with the same first part differ only in the value. A number that names a thing ("ticket
+    4821", "server 1", "Python 3.10") follows a noun, not a limit word, so it is never a value here."""
+    t = " ".join(fold(strip_dates(strip_markup(text))).split()).rstrip(" .!")
+    found = list(_NUM.finditer(t))
+    if len(found) != 1 or t.endswith("?"):
+        return None
+    m = found[0]
+    before, after = t[: m.start()], t[m.end():]
+    if not _MEASURED.search(before) or not re.match(r"%|\s*[a-z]", after) or _YEAR.fullmatch(m.group(0)):
+        return None
+    return f"{before}#{after}", m.group(0)
 
 
 def claims_in(text: str) -> list[Claim]:

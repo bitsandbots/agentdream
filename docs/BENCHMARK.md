@@ -97,7 +97,8 @@ Turns and cost did not move in a consistent direction:
   them, and on Sonnet its runs were slightly longer.
 
 The rule-based dream also left the 80% and 90% coverage notes side by side. All nine runs with that
-file still picked 90%, so it cost nothing here, but it is a miss.
+file still picked 90%, so it cost nothing here, but it was a miss. Later versions replace the older note
+([#19](https://github.com/mvplab-ai/agentdream/issues/19)); the results above are from before that fix.
 
 ### Limits
 
