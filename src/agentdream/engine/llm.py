@@ -426,7 +426,7 @@ def similarity_order(entries: list[MemoryEntry]) -> list[MemoryEntry]:
     consolidation chunks see them together."""
     sets = [token_set(e.content) for e in entries]
     claims = claims_in_entries(entries)
-    subjects = [c.subject if c else frozenset() for c in claims]
+    subjects: list[frozenset[str]] = [c.subject if c else frozenset() for c in claims]
     pairs = [(i, j) for i, j in similar_pairs(sets, 0.3) if jaccard(sets[i], sets[j]) >= 0.3]
     pairs += [(i, j) for i, j in similar_pairs(subjects, 0.5) if jaccard(subjects[i], subjects[j]) >= 0.5]
     return [entries[i] for i in cluster_order(len(entries), pairs)]
