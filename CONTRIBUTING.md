@@ -82,6 +82,7 @@ src/agentdream/
   report.py          report.md / report.json / diff
   jobs.py            DreamJob (status, persistence, cancel)
   review.py          accept (partial, by type / confidence), discard, restore
+  check.py           read-only report: duplicates, conflicts, missing paths, dead commands (`agentdream check`)
   waiting.py         staged changes nobody reviewed yet (`agentdream pending`, the session-start notice)
   scheduler.py       idle / interval / every-N-sessions triggers
   claude_hook.py     Claude Code hook + settings.json installer; installer for the /dream skill

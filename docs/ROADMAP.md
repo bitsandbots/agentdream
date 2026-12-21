@@ -10,7 +10,7 @@ Last reviewed: 2026-12-21, at version 0.2.0.
 
 | | Why | Issue |
 |---|---|---|
-| `agentdream check`: a read-only report on a memory store | A no-risk first step that needs no transcripts and can run in CI; catches notes that name a missing path or a dead command | [#15](https://github.com/mvplab-ai/agentdream/issues/15) |
+| Flag notes that have no evidence either way | A dream changes a note only when a transcript proves it wrong; the rest may be stale and nobody is told | [#24](https://github.com/mvplab-ai/agentdream/issues/24) |
 
 ## Later
 
