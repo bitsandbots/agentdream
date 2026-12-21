@@ -26,9 +26,10 @@ from ..chunking import (
     message_cost,
 )
 from ..context import DreamCanceled, DreamContext, DreamLimitError
-from ..models import Evidence, MemoryEntry, Message, Operation, Transcript, stable_hash
-from ..text import fold, jaccard, shorten, token_set
+from ..models import LOSSY_CONFIDENCE, Evidence, MemoryEntry, Message, Operation, Transcript, stable_hash
+from ..text import fold, jaccard, left_out, shorten, token_set
 from ..util import estimate_tokens
+from .deterministic import lost_note
 
 SYSTEM_PROMPT = """You are agentdream, a careful memory-consolidation engine for an AI agent ("dreaming").
 You receive the agent's current memory store and, for some tasks, session transcripts. Each memory entry starts with
@@ -647,6 +648,11 @@ def convert_operations(ctx: DreamContext, phase: str, raw_ops: list[dict], origi
                                   key={"insight": "Insights"}.get(typ, "Preferences"),
                                   metadata={"origin": origin, "evidence": [e.citation for e in evidence]},
                                   source="agentdream")]
+        if typ == "replace" and upsert:
+            lost = [s for text in before for s in left_out(text, upsert[0].content)]
+            if lost:
+                reason = (reason + lost_note(lost)).strip()
+                confidence = min(confidence, LOSSY_CONFIDENCE)
         out.append(Operation(
             id=Operation.make_id(typ, targets, [new_content or ""]), type=typ, summary=summary, reason=reason,
             targets=targets, remove=remove, upsert=upsert, before=before,

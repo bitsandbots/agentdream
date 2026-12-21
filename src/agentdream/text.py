@@ -524,6 +524,25 @@ def flip_preference(text: str, to_positive: bool) -> str:
     return ""
 
 
+def left_out(old: str, new: str) -> list[str]:
+    """Sentences of ``old`` whose content ``new`` does not carry: what is lost if ``new`` replaces ``old``.
+
+    The sentence closest to ``new`` states the value being replaced, so it may differ by a few words
+    (the value itself); it counts only when it says clearly more than ``new`` does."""
+    have = token_set(strip_dates(strip_markup(new)))
+    sentences = [(s, token_set(strip_dates(strip_markup(s)))) for s in split_sentences(old)]
+    sentences = [(s, toks) for s, toks in sentences if toks]
+    if not sentences:
+        return []
+    main = max(range(len(sentences)), key=lambda i: jaccard(sentences[i][1], have))
+    out = []
+    for i, (s, toks) in enumerate(sentences):
+        extra = toks - have
+        if (len(extra) >= len(have - toks) + 3) if i == main else (len(extra) > len(toks) / 4):
+            out.append(s)
+    return out
+
+
 def shorten(text: str, n: int = 160) -> str:
     t = " ".join(text.split())
     return t if len(t) <= n else t[: n - 3] + "..."

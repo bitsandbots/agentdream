@@ -19,8 +19,19 @@ ask it to run the agentdream demo.
 ## What it needs
 
 agentdream is a Python package. The plugin's launcher (`scripts/agentdream`) uses it if it is
-installed; otherwise it runs it through `uvx` or `pipx`, and the first run downloads it from PyPI. If
-you have none of these, install it with `pip install agentdream`.
+installed. Otherwise it runs it through `uvx` or `pipx`, which **download the
+[agentdream package](https://pypi.org/project/agentdream/) from PyPI** on first use and run it on your
+machine. To avoid that, install the version you want first (`pip install agentdream`). If you have none
+of these, the launcher prints how to install it and stops.
+
+It is made for Claude Code: it reads session files and memory from your disk, which claude.ai chats
+do not have.
+
+## What it reads and sends
+
+It reads this project's memory files and Claude Code session files. The default backend is a set of
+rules that runs on your machine: no model, no network. Another backend sends redacted excerpts to the
+model provider you choose. Results are written to `.agentdream/` in the project.
 
 ## What it does not do
 
