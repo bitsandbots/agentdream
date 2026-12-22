@@ -148,6 +148,17 @@ T = Transcript("s", [Message("user", "alpha is now gamma", None, 1, "/l/s.jsonl"
                      Message("assistant", "ok", None, 2, "/l/s.jsonl", 1)], "/l/s.jsonl", "jsonl")
 
 
+def test_a_model_replacement_that_drops_the_rest_of_a_note_is_not_high_confidence():
+    entries = [MemoryEntry(id="old", content="Builds run on Jenkins 2. Ask Priya for a login before you start."),
+               MemoryEntry(id="new", content="Builds run on Jenkins 3.")]
+    raw = {"type": "replace", "targets": ["new", "old"], "confidence": 0.95}
+    (lossy,) = convert_operations(_ctx(entries, [T]), "consolidate", [raw], "fake")
+    assert lossy.confidence < 0.75 and "Ask Priya for a login" in lossy.reason
+    kept = {**raw, "new_content": "Builds run on Jenkins 3. Ask Priya for a login before you start."}
+    (full,) = convert_operations(_ctx(entries, [T]), "consolidate", [kept], "fake")
+    assert full.confidence == 0.95
+
+
 def test_convert_operations_drops_and_downgrades_bad_proposals():
     ctx = _ctx(ENTRIES, [T])
     ev = [{"citation": "/l/s.jsonl:1", "quote": "alpha is now gamma"}]

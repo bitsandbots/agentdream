@@ -76,6 +76,10 @@ redacted secret: that operation must be excluded or the secret restored by hand.
 
 Never accept without the user's explicit go-ahead in this conversation.
 
+If an operation's reason says "Review this one", accepting it also deletes other text from the older
+note. Quote that text to the user. To keep it, leave the operation out with `--exclude` and offer to
+edit the note by hand.
+
 ```bash
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id>                                   # everything except insights
 "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --include-insights                # insights too, only if the user wants them

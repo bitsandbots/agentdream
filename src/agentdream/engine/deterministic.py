@@ -28,7 +28,7 @@ from difflib import SequenceMatcher
 
 from ..blocking import TokenIndex, similar_pairs
 from ..context import DreamContext, SentenceRec
-from ..models import Evidence, MemoryEntry, Message, Operation, stable_hash
+from ..models import LOSSY_CONFIDENCE, Evidence, MemoryEntry, Message, Operation, stable_hash
 from ..text import (
     CONFIRM_MARKERS,
     FAILURE_MARKERS,
@@ -42,6 +42,7 @@ from ..text import (
     fold,
     is_negated,
     jaccard,
+    left_out,
     measured_value,
     negated_slots,
     normalize,
@@ -315,6 +316,14 @@ def _value_updates(entries: list[MemoryEntry]) -> list[tuple[int, int]]:
     return out
 
 
+def lost_note(lost: list[str]) -> str:
+    """The end of a replacement's reason when it would remove more than the stale value."""
+    if not lost:
+        return ""
+    quoted = "; ".join(f'"{shorten(_clean(s), 160)}"' for s in lost)
+    return f" Review this one: the older note also says something the kept note does not: {quoted}."
+
+
 def _memory_conflicts(ctx: DreamContext) -> None:
     entries = list(ctx.entries)
     claims = [_main_claim(e) for e in entries]
@@ -402,17 +411,19 @@ def _memory_conflicts(ctx: DreamContext) -> None:
         # notes joined by _value_updates may have no claim; they are the same sentence, so never opposite
         stances = {c.polarity for c in (claims[k] for k in ordered) if c is not None}
         opposite = len(stances) > 1
+        lost = [s for e in stale for s in left_out(e.content, newest.content)]
+        confidence = 0.75 if has_ts else 0.55
         op = Operation(
             id=Operation.make_id("replace", [e.id for e in stale] + [newest.id], [newest.content]),
             type="replace",
             kind="conflict" if opposite else None,
             summary=f"Stale value replaced by the latest: \"{shorten(_clean(newest.content), 90)}\"",
             reason=("Notes give different values for the same subject; the most recent "
-                    + ("(by timestamp)" if has_ts else "(by position in the store)") + " wins."),
+                    + ("(by timestamp)" if has_ts else "(by position in the store)") + " wins." + lost_note(lost)),
             targets=[e.id for e in stale] + [newest.id], remove=[e.id for e in stale], upsert=[kept],
             before=[e.content for e in stale], after=[newest.content],
             history=[f"{_when(e) or 'earlier'}: {e.content}" for e in stale],
-            confidence=0.75 if has_ts else 0.55, phase="consolidate",
+            confidence=min(confidence, LOSSY_CONFIDENCE) if lost else confidence, phase="consolidate",
         )
         ctx.add_op(op)
 

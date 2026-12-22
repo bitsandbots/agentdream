@@ -221,6 +221,10 @@ By default the hook only stages dreams. There are two ways to let it write:
 | Safe auto-update | `--safe` | duplicate merges and stale-value replacements at confidence >= 0.75 | corrections, stance reversals, insights |
 | Apply automatically | `--apply` | every operation except insights | insights |
 
+A replacement removes the older note. When that note says more than the stale value ("The server listens
+on port 8080. Restart it with `svc restart api`."), the replacement gets a confidence of at most 0.5, so
+`--safe` leaves it staged, and the report quotes the part that would be lost.
+
 `--safe` is short for `--apply --apply-types merge,replace --apply-min-confidence 0.75`. The split
 follows what each kind of operation is based on. A merge or a replacement only reorganises what your
 notes already say: the same sentence twice, or two dated values where the newer one wins. A correction

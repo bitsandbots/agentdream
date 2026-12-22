@@ -10,6 +10,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 OP_TYPES = ("merge", "replace", "correct", "insight", "contradiction")
+#: ceiling for a replacement that drops more than the stale value: below the 0.75 the hook's ``--safe`` needs
+LOSSY_CONFIDENCE = 0.5
 
 
 def stable_hash(*parts: Any, length: int = 10) -> str:
