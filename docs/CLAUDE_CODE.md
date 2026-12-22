@@ -10,15 +10,15 @@ Three independent ways to use agentdream from Claude Code. Use any one, or all t
 
 ## Setup in two minutes
 
-The plugin is one step, and needs no `pip install` if you have `uv` or `pipx`. In Claude Code:
+The plugin is one step. In Claude Code:
 
 ```text
 /plugin marketplace add mvplab-ai/agentdream
 /plugin install agentdream@agentdream
 ```
 
-Then type `/agentdream:dream`. The plugin carries the same skill as `install-claude-skill` below, and a
-launcher that runs an installed agentdream, or the published package through `uvx` or `pipx`. It adds
+Then type `/agentdream:dream`. The plugin carries the same skill as `install-claude-skill` below. If
+the agentdream package is missing or too old, Claude asks before installing it. It adds
 no hooks: for dreams after every few sessions, install agentdream permanently and use
 `install-claude-hook`, below.
 

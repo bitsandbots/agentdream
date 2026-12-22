@@ -121,11 +121,10 @@ that touches `site/` deploys to https://agentdream.dev.
 
 ## Releases
 
-Maintainers only. Bump the version in `pyproject.toml`, `src/agentdream/__init__.py`, `SECURITY.md`,
-`plugin/.claude-plugin/plugin.json` and the `MIN=` line of `plugin/scripts/agentdream` in the pull
-request (tests check the last two). Publish the package before telling anyone about a plugin change
-that needs it: the plugin's launcher installs from PyPI. After it merges and CI passes on `main`: `uv build`, `uvx twine check --strict
-dist/*`, install the wheel into a clean environment and run it, publish, then create the GitHub release
+Maintainers only. Bump the version in `pyproject.toml`, `src/agentdream/__init__.py`, `SECURITY.md` and
+`plugin/.claude-plugin/plugin.json` in the pull request (a test checks the last one). If the skill uses
+a new command, publish the package first, then raise `MIN_VERSION` in `scripts/build_plugin.py`.
+After it merges and CI passes on `main`: `uv build`, `uvx twine check --strict dist/*`, install the wheel into a clean environment and run it, publish, then create the GitHub release
 on the same commit with the two built files attached. A PyPI version can never be replaced.
 
 ## Extending
