@@ -288,8 +288,8 @@ warning is recorded in the report). Setup details, custom backends: **[docs/BACK
 ```
 
 Then type `/agentdream:dream`, or ask Claude to clean up its memory. Claude runs a dry-run dream, walks
-you through the report and applies only what you approve. The plugin needs no `pip install` if you have
-`uv` or `pipx`: its launcher runs the published package through them. It adds no hooks.
+you through the report and applies only what you approve. If the agentdream package
+is missing, Claude asks before installing it. The plugin adds no hooks.
 
 **`/dream` skill without the plugin** — if agentdream is already installed:
 

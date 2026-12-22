@@ -8,26 +8,27 @@ description: Consolidate this project's agent memory with agentdream. Merges dup
 agentdream reads a memory store and recent session transcripts and stages a new store plus a
 report. Nothing is changed until a dream is accepted, and every accept makes a backup first.
 
-## 1. Run the tool through the plugin's launcher
+## 1. Check the tool
 
-Run agentdream as "${CLAUDE_PLUGIN_ROOT}/scripts/agentdream", exactly as written in the commands below. The launcher uses an
-installed `agentdream` if there is one; otherwise it runs the published package through `uvx` or
-`pipx`, and the first run downloads it. If it prints that agentdream is not installed, tell the user
-to run `pip install agentdream` (or `uv tool install agentdream`) and stop.
+Run `agentdream --version`. This skill needs 0.2.0 or newer. If agentdream is missing or older, tell
+the user that the skill uses the agentdream Python package from PyPI, and ask whether to install it.
+Only after they agree, run `uv tool install --upgrade agentdream` (or, without uv,
+`pipx install agentdream`, or `pip install --upgrade agentdream`), then check the version again. If they
+say no, stop.
 
-If the user only wants to see what a dream does, run `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" demo` and summarise its output. It
+If the user only wants to see what a dream does, run `agentdream demo` and summarise its output. It
 dreams over a bundled example in a new folder and changes nothing of theirs.
 
-Then run `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" pending`. If changes from an earlier dream are waiting, offer to review those
-first: go to step 4 with the job ids it prints. If the user does not want them, run
-`"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" pending --dismiss` to stop the reminder.
+Then run `agentdream pending`. If changes from an earlier dream are waiting (a session may have opened
+with a line saying so), offer to review those first: go to step 4 with the job ids it prints. If the
+user does not want them, `agentdream pending --dismiss` stops the reminder.
 
 ## 2. Find the memory and the sessions
 
 Use what the user named. Otherwise:
 
-* If `.agentdream.toml` exists (or `pyproject.toml` has `[tool.agentdream]`), `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" dream`
-  needs no arguments; `"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" config` shows the effective values.
+* If `.agentdream.toml` exists (or `pyproject.toml` has `[tool.agentdream]`), `agentdream dream`
+  needs no arguments; `agentdream config` shows the effective values.
 * Sessions for this project are `~/.claude/projects/<project>/*.jsonl`, where `<project>` is the
   absolute project path with every `/` replaced by `-` (`/home/me/repo` becomes `-home-me-repo`).
   Confirm with `ls ~/.claude/projects`.
@@ -38,7 +39,7 @@ If there are no session files, a dream has nothing to verify notes against. Run 
 instead, tell the user what it found, and stop:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" check --memory <memory> --repo <project>
+agentdream check --memory <memory> --repo <project>
 ```
 
 It reports duplicates, conflicting values, and backticked paths and commands that are not in the
@@ -49,7 +50,7 @@ elsewhere.
 ## 3. Run a dry-run dream
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" dream --memory <memory> --sessions "<sessions-dir>/*.jsonl" --max-sessions 20
+agentdream dream --memory <memory> --sessions "<sessions-dir>/*.jsonl" --max-sessions 20
 ```
 
 This prints a job id. It is a dry run: the memory store is not modified. The default backend is
@@ -59,7 +60,7 @@ it sends redacted memory and transcript text to the model through their Claude C
 ## 4. Show the user what it found
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" show <job-id>
+agentdream show <job-id>
 ```
 
 Summarise the report for the user, grouped by kind, each with its operation id:
@@ -81,13 +82,13 @@ note. Quote that text to the user. To keep it, leave the operation out with `--e
 edit the note by hand.
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id>                                   # everything except insights
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --include-insights                # insights too, only if the user wants them
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --only <op-id>,<op-id>            # chosen operations
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --exclude <op-id>                 # everything but
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" accept <job-id> --types merge,replace --min-confidence 0.75   # low-risk only
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" discard <job-id>                                  # throw the dream away
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" restore <job-id>                                  # undo an accept from its backup
+agentdream accept <job-id>                                   # everything except insights
+agentdream accept <job-id> --include-insights                # insights too, only if the user wants them
+agentdream accept <job-id> --only <op-id>,<op-id>            # chosen operations
+agentdream accept <job-id> --exclude <op-id>                 # everything but
+agentdream accept <job-id> --types merge,replace --min-confidence 0.75   # low-risk only
+agentdream discard <job-id>                                  # throw the dream away
+agentdream restore <job-id>                                  # undo an accept from its backup
 ```
 
 Accepting the same job again later adds more of its operations, as long as the store has not changed.
@@ -106,12 +107,8 @@ If the project has the auto-dream hook installed, its jobs live in `.agentdream/
 Only when the user asks for it:
 
 ```bash
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" install-claude-hook --every 3          # dry runs after every third session
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" install-claude-hook --every 3 --safe   # also auto-apply merges and replacements;
+agentdream install-claude-hook --every 3          # dry runs after every third session
+agentdream install-claude-hook --every 3 --safe   # also auto-apply merges and replacements;
                                                   # corrections and insights stay staged for review
-"${CLAUDE_PLUGIN_ROOT}/scripts/agentdream" uninstall-claude-hook
+agentdream uninstall-claude-hook
 ```
-
-The hook needs agentdream installed permanently (`uv tool install agentdream` or `pip install
-agentdream`), because it records the path of the Python that runs it. Run through `uvx` or `pipx`,
-`install-claude-hook` refuses and says so.
