@@ -269,6 +269,7 @@ stateDiagram-v2
 | `review.py` | `accept` (all / `only` / `exclude` with dependency closure, a `types` / `min_confidence` policy, backup, lock, atomic swap with rollback), `discard`, `restore`. |
 | `report.py` | Report sections and counts, markdown rendering, unified diff (per file for text stores). |
 | `check.py` | `check(memory, repo)`: the consolidate rules plus a look at the repository for backticked paths and commands. Stages and writes nothing. |
+| `mentions.py` | `phase_mentions`: counts, per note, the sessions since one last mentioned it, for the report's "Not mentioned recently". Never proposes an operation. The counts are kept in `<jobs>/.mentions/` as hashes and dates. |
 | `waiting.py` | `waiting(jobs_dir)`: staged operations nobody applied, discarded or dismissed, for `agentdream pending` and the `SessionStart` notice. Reads the JSON files only. |
 | `scheduler.py` | Idle / interval / every-N-sessions triggers with persisted state and injectable clock. |
 | `claude_hook.py` | Claude Code hook: stdin payload, gating, locks, detached worker, auto-apply policy, settings.json installer; installer for the `/dream` skill. |
@@ -320,7 +321,7 @@ Diff.
 
 ## The pipeline phases
 
-`Pipeline.default()` is `load → redact → limits → consolidate → verify → insights → write`.
+`Pipeline.default()` is `load → redact → limits → consolidate → verify → insights → mentions → write`.
 
 1. **load** — `get_adapter(memory, memory_format).load()` and `load_transcripts(sessions)`. Transcripts
    are ordered by first timestamp (or natural path order when some have none).
@@ -580,7 +581,7 @@ def flag_todos(ctx):
 
 
 pipe = Pipeline.default().insert_after("verify", "lint", flag_todos)
-print(pipe.names())  # ['load', 'redact', 'limits', 'consolidate', 'verify', 'lint', 'insights', 'write']
+print(pipe.names())  # ['load', 'redact', 'limits', 'consolidate', 'verify', 'lint', 'insights', 'mentions', 'write']
 job = dream("examples/memory", ["examples/sessions"], pipeline=pipe)
 print([op.summary for op in job.operations if op.phase == "lint"])
 ```

@@ -22,7 +22,7 @@ from .context import DreamConfig, DreamContext
 from .engine.deterministic import consolidate
 from .models import MemoryEntry
 from .pipeline import make_redactor
-from .text import claims_in, is_negated, measured_value, shorten, split_sentences
+from .text import claims_in, is_negated, is_prose_note, measured_value, shorten, split_sentences
 
 KINDS = {"duplicate": "Duplicate notes", "conflict": "Different values for the same subject",
          "path": "Paths not found", "command": "Commands with no target"}
@@ -85,7 +85,7 @@ def check(memory: str | os.PathLike[str], repo: str | os.PathLike[str] = ".", me
     result = CheckResult(str(memory), str(root), len(entries))
 
     repo_view = _Repo(root)
-    ctx.entries = [e for e in ctx.entries if _is_note(e.content)]
+    ctx.entries = [e for e in ctx.entries if is_prose_note(e.content)]
     named = [f for e in ctx.entries for f in _references(e, repo_view)]
     ctx.entries = [e for e in ctx.entries if len(split_sentences(e.content)) <= 2]
     consolidate(ctx)
@@ -101,13 +101,6 @@ def check(memory: str | os.PathLike[str], repo: str | os.PathLike[str] = ".", me
     order = list(KINDS)
     result.findings.sort(key=lambda f: order.index(f.kind))
     return result
-
-
-def _is_note(text: str) -> bool:
-    """Prose, as opposed to a table, a code block, an HTML comment, a bare link or the lead-in to a list."""
-    t = text.strip()
-    return bool(t) and not (t.startswith(("|", "```", "~~~", "<!--")) or "\n|" in t or t.endswith(":")
-                            or re.fullmatch(r"!?\[[^\]]*\]\([^)]*\)", t))
 
 
 def _states_a_value(text: str) -> bool:

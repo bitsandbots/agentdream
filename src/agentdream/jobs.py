@@ -327,7 +327,7 @@ class DreamJob:
         try:
             ctx = run_dream(self.config, self.out_dir, pipeline=self._pipeline, backend=self._backend,
                             progress=self._on_progress, cancel_event=self._cancel, on_phase=on_phase,
-                            job_id=self.id, created_at=self.created_at)
+                            job_id=self.id, created_at=self.created_at, jobs_dir=self.jobs_dir)
         except DreamCanceled:
             self.status = "canceled"
             self.error = "canceled by user"

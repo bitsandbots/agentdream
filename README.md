@@ -82,14 +82,16 @@ you accept, which takes a backup first so you can restore. Full diagrams and the
 A dream is a pipeline of small, replaceable phases:
 
 ```
-load (read-only) → redact secrets → enforce size limits → consolidate → verify → insights → write new store + report
+load (read-only) → redact secrets → enforce size limits → consolidate → verify → insights → list unmentioned notes → write new store + report
 ```
 
 * **consolidate** merges duplicates / near-duplicates, replaces stale values with the latest one, and
   resolves stance reversals ("don't use A" … later "use A") keeping a one-line history;
 * **verify** checks each note against what actually happened in the transcripts and corrects notes the
   evidence contradicts, citing `file:line` and quoting the lines;
-* **insights** surfaces patterns that recur across sessions.
+* **insights** surfaces patterns that recur across sessions;
+* notes that no session has mentioned for 30 sessions are listed in the report for you to check. They are
+  never changed ([details](docs/CLAUDE_CODE.md#notes-nobody-mentions-any-more)).
 
 Each change is an **operation** with a stable id, so you can accept them selectively. With an LLM backend
 each phase is a structured-JSON prompt whose output is validated (unknown ids and unverifiable citations

@@ -52,6 +52,8 @@ def _dream_args(p: argparse.ArgumentParser) -> None:
                    help="don't redact long random-looking tokens (known secret formats are still redacted)")
     p.add_argument("--entropy-threshold", type=float, default=None,
                    help="bits/char for the high-entropy check (default 4.0; lower = more aggressive)")
+    p.add_argument("--unseen-sessions", type=int, default=None, metavar="N",
+                   help="list notes that no session mentioned for N sessions (default: 30; 0 turns it off)")
     p.add_argument("--redact-pattern", action="append", default=None, metavar="REGEX",
                    help="extra regex to redact (repeatable)")
     p.add_argument("--apply", action="store_true", default=None,
@@ -67,6 +69,7 @@ def cli_dream_values(a: argparse.Namespace) -> dict[str, Any]:
         "max_sessions": a.max_sessions, "max_bytes_per_transcript": a.max_bytes_per_transcript,
         "max_total_tokens": a.max_total_tokens, "on_limit": a.on_limit, "max_chunk_tokens": a.max_chunk_tokens,
         "chunk_overlap": a.chunk_overlap, "max_chunks": a.max_chunks,
+        "unseen_sessions": a.unseen_sessions,
         "redact": False if a.no_redact else None, "redact_emails": a.redact_emails,
         "redact_entropy": False if a.no_redact_entropy else None, "entropy_threshold": a.entropy_threshold,
         "redact_patterns": a.redact_pattern, "jobs_dir": a.jobs_dir, "out": getattr(a, "out", None),
@@ -382,6 +385,8 @@ def _run(args: argparse.Namespace) -> int:
                 print(f"  merged={c.get('merged')} replaced={c.get('replaced')} corrected={c.get('corrected')} "
                       f"insights={c.get('insights')} contradictions={c.get('contradictions')} "
                       f"unchanged={c.get('unchanged')}")
+                if c.get("unseen"):
+                    print(f"  {c['unseen']} note(s) not mentioned in recent sessions: listed in the report to check")
                 print(f"  report: {job.out_dir / 'report.md'}")
                 print(f"  new store (staged): {job.store_path}")
                 for w in job.warnings:

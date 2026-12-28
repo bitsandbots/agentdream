@@ -261,6 +261,29 @@ agentdream accept <job-id> --types merge,replace --min-confidence 0.75
 
 How much each mode fixes on a labelled store is measured in [BENCHMARK.md](BENCHMARK.md).
 
+### Notes nobody mentions any more
+
+A dream changes a note only when there is evidence. A note that no session says anything about stays as it
+is, even if it went stale long ago. So the report ends with **Not mentioned recently**: the notes that no
+session has mentioned for 30 sessions, for you to check. The dream never changes or removes them, in any mode.
+
+* Not mentioned is not the same as unused. Claude can follow a note without a word about it, and a note
+  about a rare task, such as a yearly certificate renewal, can be right and quiet for months.
+* It counts sessions, not days, and adds them up from one dream to the next. A mention starts the count
+  again. Counting starts with the first dream on this version, so the section is empty at first.
+* A session that was cut short to fit the size limits, or is older than the date on a note, does not count
+  against it.
+* The counts are in `.agentdream/jobs/.mentions/`: hashes, counts and dates, no note text. Delete that
+  folder to start again.
+
+Change the number, or turn it off with 0, in `.agentdream.toml`. The file in a repository applies to that
+repository only; `~/.config/agentdream/config.toml` applies to all of them:
+
+```toml
+[limits]
+unseen_sessions = 60
+```
+
 ### Guarantees
 
 * **Opt-in**: nothing runs until you install the hook; uninstalling removes only agentdream's entry.

@@ -61,6 +61,8 @@ class DreamConfig:
     # heuristics
     insight_min_sessions: int = 2
     max_insights: int = 12
+    #: list a note in the report after this many sessions without a mention (1 = after any; 0 = never)
+    unseen_sessions: int = 30
     backend_options: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,7 +83,7 @@ class DreamConfig:
             v = getattr(self, name)
             if not isinstance(v, int) or isinstance(v, bool) or v < 1:
                 raise ValueError(f"{name} must be a positive integer, got {v!r}")
-        for name in ("min_sessions", "chunk_overlap", "llm_retries"):
+        for name in ("min_sessions", "chunk_overlap", "llm_retries", "unseen_sessions"):
             v = getattr(self, name)
             if not isinstance(v, int) or isinstance(v, bool) or v < 0:
                 raise ValueError(f"{name} must be a non-negative integer, got {v!r}")
@@ -122,6 +124,7 @@ class DreamContext:
         self.redaction_counts: dict[str, int] = {}
         self.redactor: Any = None  # set by the redact phase; LLM prompts get a final pass through it
         self.output_dir: Path | None = None
+        self.jobs_dir: Path | None = None  # state kept between dreams; None = nothing is kept
         self.store_path: Path | None = None
         self.final_entries: list[MemoryEntry] = []
         self._producer: dict[str, str] = {}

@@ -49,6 +49,7 @@ llm_retry_backoff = 2.0       # seconds; doubles per retry unless the server sen
 llm_retry_max_wait = 60.0     # cap on any single wait (also caps Retry-After)
 insight_min_sessions = 2      # deterministic insights: sessions a pattern must appear in
 max_insights = 12
+unseen_sessions = 30          # list notes that no session mentioned for this many sessions (0 = off)
 
 [redaction]
 enabled = true

@@ -18,6 +18,7 @@ from .backends import LLMBackend, get_backend
 from .context import DreamCanceled, DreamConfig, DreamContext, DreamLimitError
 from .engine import run_analysis_phase
 from .loaders import load_transcripts
+from .mentions import phase_mentions
 from .models import MemoryEntry, Operation, apply_operations
 from .redact import Redactor, redact_obj
 from .report import build_report, render_markdown, store_diff
@@ -259,7 +260,7 @@ def phase_write(ctx: DreamContext) -> None:
         original=ctx.original_entries, final=final, transcripts=sessions, warnings=ctx.warnings,
         notices=ctx.notices, redactions=ctx.redaction_counts, diff=diff,
         backend=ctx.backend.describe() if ctx.backend else "deterministic", store_path=str(store_path),
-        created_at=ctx.stats.get("created_at", now_iso()),
+        created_at=ctx.stats.get("created_at", now_iso()), unseen=ctx.stats.get("unseen"),
     )
     if ctx.config.redact:
         # last line of defence: every string in the report (entry keys and metadata in upserts, session
@@ -322,6 +323,7 @@ class Pipeline:
             ("consolidate", _analysis("consolidate")),
             ("verify", _analysis("verify")),
             ("insights", _analysis("insights")),
+            ("mentions", phase_mentions),
             ("write", phase_write),
         ])
 
@@ -356,10 +358,12 @@ class Pipeline:
 def run_dream(config: DreamConfig, output_dir: str | Path, *, pipeline: Pipeline | None = None,
               backend: LLMBackend | None = None, progress: Callable[[str, float], None] | None = None,
               cancel_event: threading.Event | None = None, on_phase: Callable[[str, int, int], None] | None = None,
-              job_id: str = "adhoc", created_at: str | None = None) -> DreamContext:
+              job_id: str = "adhoc", created_at: str | None = None,
+              jobs_dir: str | Path | None = None) -> DreamContext:
     be = backend or get_backend(config.backend, config.model, **(config.backend_options or {}))
     ctx = DreamContext(config, be, progress=progress, cancel_event=cancel_event)
     ctx.output_dir = Path(output_dir)
+    ctx.jobs_dir = Path(jobs_dir) if jobs_dir else None
     ctx.stats["job_id"] = job_id
     ctx.stats["created_at"] = created_at or now_iso()
     (pipeline or Pipeline.default()).run(ctx, on_phase=on_phase)
@@ -374,6 +378,7 @@ __all__ = [
     "materialize",
     "phase_limits",
     "phase_load",
+    "phase_mentions",
     "phase_redact",
     "phase_write",
     "run_dream",
