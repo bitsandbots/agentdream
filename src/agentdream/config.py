@@ -27,6 +27,7 @@ resolved against the file's directory. File format (all keys optional)::
     max_chunk_tokens = 60000
     chunk_overlap = 400
     max_chunks = 64
+    unseen_sessions = 30             # list notes no session mentioned for this many sessions; 0 = off
 
     [redaction]
     enabled = true
@@ -84,7 +85,8 @@ _REDACTION = {"enabled": "redact", "emails": "redact_emails", "entropy": "redact
               "entropy_threshold": "entropy_threshold", "entropy_min_length": "entropy_min_length",
               "cards": "redact_cards", "patterns": "redact_patterns"}
 _LIMITS = ("max_sessions", "min_sessions", "max_bytes_per_transcript", "max_total_tokens", "on_limit",
-           "max_chunk_tokens", "chunk_overlap", "max_chunks", "insight_min_sessions", "max_insights")
+           "max_chunk_tokens", "chunk_overlap", "max_chunks", "insight_min_sessions", "max_insights",
+           "unseen_sessions")
 _PATH_FIELDS = ("memory", "out", "jobs_dir")
 _SCHEDULE = {"every": str, "idle": str, "new_sessions": int, "poll": str, "state_file": str}
 _HOOK = {"every": int, "apply": bool, "memory": str, "event": str, "sessions": list,

@@ -18,6 +18,10 @@ SECTIONS = [
 ]
 
 
+#: notes listed in report.md before it points to report.json
+_UNSEEN_SHOWN = 50
+
+
 def render_entries(entries: list[MemoryEntry]) -> list[str]:
     lines: list[str] = []
     cur = object()
@@ -64,7 +68,7 @@ def _fix_eol(lines):
 def build_report(*, job_id: str, config: dict[str, Any], ops: list[Operation], original: list[MemoryEntry],
                  final: list[MemoryEntry], transcripts: list[dict[str, Any]], warnings: list[str],
                  notices: list[str], redactions: dict[str, int], diff: str, backend: str,
-                 store_path: str | None, created_at: str) -> dict[str, Any]:
+                 store_path: str | None, created_at: str, unseen: dict[str, Any] | None = None) -> dict[str, Any]:
     touched = set()
     for o in ops:
         if o.changes_store:
@@ -95,8 +99,10 @@ def build_report(*, job_id: str, config: dict[str, Any], ops: list[Operation], o
             "contradictions": len(contradictions),
             "temporal_contradictions": sum(1 for o in contradictions if o.kind == "temporal"),
             "unchanged": len(orig_ids - touched),
+            "unseen": len(unseen["notes"]) if unseen else 0,
         },
         "sections": sections,
+        "unseen": unseen,
         "operations": [o.to_dict() for o in ops],
         "warnings": warnings,
         "notices": notices,
@@ -111,6 +117,24 @@ def _evidence_lines(op: Operation) -> list[str]:
         role = f", {ev.role}" if ev.role else ""
         out.append(f"  - `{ev.citation}` ({ev.stance}{role}): \"{shorten(ev.quote, 200)}\"")
     return out
+
+
+def _unseen_lines(unseen: dict[str, Any]) -> list[str]:
+    notes, after = unseen["notes"], unseen["after"]
+    lines = [f"## Not mentioned recently ({len(notes)})", ""]
+    if not notes:
+        return [*lines, f"_None._ A note is listed here after {after} session(s) without a mention; the longest "
+                        f"so far is {unseen['longest']}.", ""]
+    lines += [f"No session has mentioned these notes for {after} session(s) or more. They may still be right, and an "
+              "agent may follow a note without mentioning it. Nothing here is changed: check them, and delete by "
+              "hand what is out of date.", ""]
+    for n in notes[:_UNSEEN_SHOWN]:
+        last = f", last mentioned {n['last_mentioned']}" if n["last_mentioned"] else ""
+        lines.append(f"- `{n['id']}` ({n['sessions']}{'+' if n['more'] else ''} sessions{last}): "
+                     f"{shorten(n['content'], 200)}")
+    if len(notes) > _UNSEEN_SHOWN:
+        lines.append(f"- ...and {len(notes) - _UNSEEN_SHOWN} more in `report.json`")
+    return [*lines, ""]
 
 
 def render_markdown(report: dict[str, Any], ops: list[Operation]) -> str:
@@ -179,6 +203,8 @@ def render_markdown(report: dict[str, Any], ops: list[Operation]) -> str:
     lines.append("")
     lines.append(f"{c['unchanged']} entr{'y' if c['unchanged'] == 1 else 'ies'} carried over unchanged.")
     lines.append("")
+    if report.get("unseen"):
+        lines += _unseen_lines(report["unseen"])
     if report.get("redactions"):
         total = sum(report["redactions"].values())
         kinds = ", ".join(f"{k}×{v}" for k, v in sorted(report["redactions"].items()))

@@ -4,20 +4,19 @@ What is planned, why, and where to help. Each item links to its issue, which has
 definition of done. The order comes from the Claude Code evaluation in [BENCHMARK.md](BENCHMARK.md):
 the things that most change whether an agent does a task correctly come first.
 
-Last reviewed: 2026-12-21, at version 0.2.0.
+Last reviewed: 2026-12-27, at version 0.2.0.
 
 ## Next
 
 | | Why | Issue |
 |---|---|---|
-| Flag notes that have no evidence either way | A dream changes a note only when a transcript proves it wrong; the rest may be stale and nobody is told | [#24](https://github.com/mvplab-ai/agentdream/issues/24) |
+| `agentdream review`: a local page to accept or reject each change | Review is the step that matters and should be the easiest | [#17](https://github.com/mvplab-ai/agentdream/issues/17) |
 
 ## Later
 
 | | Why | Issue |
 |---|---|---|
 | AGENTS.md, Cursor rules and other agents' session logs | Only the Claude Code path finds memory and sessions on its own | [#16](https://github.com/mvplab-ai/agentdream/issues/16) |
-| `agentdream review`: a local page to accept or reject each change | Review is the step that matters and should be the easiest | [#17](https://github.com/mvplab-ai/agentdream/issues/17) |
 | Evaluate dreams on real, messy transcripts | The published result uses sessions that state each truth plainly; real ones do not | [#20](https://github.com/mvplab-ai/agentdream/issues/20) |
 | Add Windows to the CI matrix | Windows is supported in code but not tested | [#1](https://github.com/mvplab-ai/agentdream/issues/1) |
 | Shell completions for bash, zsh and fish | | [#2](https://github.com/mvplab-ai/agentdream/issues/2) |

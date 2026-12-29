@@ -67,6 +67,10 @@ Summarise the report for the user, grouped by kind, each with its operation id:
   Read the cited lines yourself and say whether the evidence really supports the change.
 * **insight**: new notes. Say plainly if one looks like noise.
 
+If the report has notes under "Not mentioned recently", list them last and ask which are still right. They
+are not proven wrong, and an agent can follow a note without mentioning it, so never call them unused.
+Edit or delete one only when the user says so.
+
 Report any warnings in the report, especially one saying an operation rewrites a note that held a
 redacted secret: that operation must be excluded or the secret restored by hand.
 

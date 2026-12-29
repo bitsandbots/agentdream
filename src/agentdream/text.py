@@ -543,6 +543,13 @@ def left_out(old: str, new: str) -> list[str]:
     return out
 
 
+def is_prose_note(text: str) -> bool:
+    """Prose, as opposed to a table, a code block, an HTML comment, a bare link or the lead-in to a list."""
+    t = text.strip()
+    return bool(t) and not (t.startswith(("|", "```", "~~~", "<!--")) or "\n|" in t or t.endswith(":")
+                            or re.fullmatch(r"!?\[[^\]]*\]\([^)]*\)", t))
+
+
 def shorten(text: str, n: int = 160) -> str:
     t = " ".join(text.split())
     return t if len(t) <= n else t[: n - 3] + "..."
