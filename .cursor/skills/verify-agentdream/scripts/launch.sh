@@ -4,16 +4,16 @@ ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$ROOT"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/agentdream-verify.XXXXXX")"
-EVIDENCE="$ROOT/factory-evidence/verify-$STAMP"
-mkdir -p "$EVIDENCE" "$WORK/home"
-ENV_FILE="$ROOT/factory-evidence/verify-latest.env"
 mkdir -p "$ROOT/factory-evidence"
+EVIDENCE="$(mktemp -d "$ROOT/factory-evidence/verify-${STAMP}.XXXXXX")"
+mkdir -p "$WORK/home"
+ENV_FILE="$ROOT/factory-evidence/verify-latest.env"
 cat >"$ENV_FILE" <<EOF
-VERIFY_ROOT=$ROOT
-VERIFY_WORK=$WORK
-VERIFY_EVIDENCE=$EVIDENCE
-VERIFY_STAMP=$STAMP
-AGENTDREAM_HOME=$WORK/home
+export VERIFY_ROOT=$ROOT
+export VERIFY_WORK=$WORK
+export VERIFY_EVIDENCE=$EVIDENCE
+export VERIFY_STAMP=$STAMP
+export AGENTDREAM_HOME=$WORK/home
 EOF
 {
   echo "launched $STAMP"

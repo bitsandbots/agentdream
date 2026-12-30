@@ -21,7 +21,7 @@ export PATH="$PWD/.venv/bin:$PATH"
 .cursor/skills/verify-agentdream/scripts/launch.sh
 ```
 
-`launch.sh` creates a fresh work directory, sets `AGENTDREAM_HOME` inside it, and writes the paths to `factory-evidence/verify-latest.env`. Ready means `agentdream --version` prints `agentdream` and a version, and `agentdream demo --help` exits 0.
+`launch.sh` creates a fresh work directory, sets `AGENTDREAM_HOME` inside it, and writes exported paths to `factory-evidence/verify-latest.env`. Source that file before any recipe. Child processes such as Python then see `VERIFY_WORK`. Ready means `agentdream --version` prints `agentdream` and a version, and `agentdream demo --help` exits 0.
 
 Each drive is a short-lived CLI process. There is no server to keep alive, except `serve-mcp` and `schedule` without `--once`. Start those only for their feature files, and stop the process you started.
 
@@ -41,7 +41,7 @@ Doctor is read-only. It checks that `agentdream` is on `PATH`, `--version` works
 .cursor/skills/verify-agentdream/scripts/drive.sh -- agentdream demo --dir "$VERIFY_WORK/demo"
 ```
 
-`drive.sh` runs one command in the isolated work directory, records stdout, stderr, and the exit code under the current evidence directory, and returns the command's exit code.
+`drive.sh` runs one command in the isolated work directory, records stdout, stderr, and the exit code under a unique name in the current evidence directory, and returns the command's exit code. Two drives in the same second keep both proofs.
 
 Isolate every run. Do not point `--jobs-dir` or `--memory` at a developer's real store. Set `AGENTDREAM_HOME` to the launch work directory so jobs do not leak into `./.agentdream`.
 
@@ -55,7 +55,7 @@ Then drive `http://127.0.0.1:8765/` with Playwright. Stop the server you started
 
 ## Evidence
 
-Evidence lives in `factory-evidence/verify-<utc-timestamp>/`. Launch writes that path into `factory-evidence/verify-latest.env` as `VERIFY_EVIDENCE`.
+Evidence lives in `factory-evidence/verify-<utc-timestamp>.<unique>/`. Launch writes that path into `factory-evidence/verify-latest.env` as `VERIFY_EVIDENCE`.
 
 Capture:
 
@@ -71,7 +71,7 @@ Proof standards:
 - A dry-run `dream` must leave the input store hash unchanged. Confirm by hashing, not by trusting the word "dry".
 - `accept` then `restore` must return the original store bytes.
 
-`scripts/factory_check.sh` is the repo gate. It runs pytest with coverage, ruff, mypy, a recorded CLI smoke flow, and the CLI fuzzer.
+`scripts/factory_check.sh` is the repo gate. It runs pytest with coverage, ruff, mypy, `scripts/verify_helpers_check.sh`, a recorded CLI smoke flow, and the CLI fuzzer.
 
 ## Cleanup
 
@@ -85,7 +85,7 @@ Never kill by process name. Kill only PIDs this run recorded.
 
 ## Helpers
 
-All helpers are executable. Source `factory-evidence/verify-latest.env` after launch to load `VERIFY_WORK`, `VERIFY_EVIDENCE`, and `AGENTDREAM_HOME`.
+All helpers are executable. Source `factory-evidence/verify-latest.env` after launch to export `VERIFY_WORK`, `VERIFY_EVIDENCE`, and `AGENTDREAM_HOME` into the current shell and its child processes.
 
 | Helper | Invocation |
 |---|---|

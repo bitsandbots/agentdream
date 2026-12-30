@@ -16,9 +16,11 @@ if [[ "$#" -eq 0 ]]; then
   exit 1
 fi
 mkdir -p "$VERIFY_EVIDENCE"
-STAMP="$(date -u +%H%M%S)"
-BASE="$VERIFY_EVIDENCE/drive-$STAMP"
+BASE="$(mktemp "$VERIFY_EVIDENCE/drive-XXXXXX")"
+rm -f "$BASE"
 export AGENTDREAM_HOME
+export VERIFY_WORK
+export VERIFY_EVIDENCE
 export PATH
 cd "$VERIFY_WORK"
 set +e

@@ -32,6 +32,7 @@ ruff check src tests examples
 mypy
 mypy --python-version 3.10
 scripts/factory_check.sh
+scripts/verify_helpers_check.sh
 ```
 
 `scripts/factory_check.sh` runs the gates, records a CLI smoke flow, and runs the time-boxed CLI fuzzer. Evidence goes in `factory-evidence/` and stays out of git. The script is for Unix hosts. Windows CI is issue #1.
@@ -51,6 +52,7 @@ scripts/factory_check.sh
 | Plugin skill matches `src/agentdream/skill/SKILL.md` | `tests/test_plugin.py` |
 | Lint and types | CI lint job: `ruff check src tests examples`, `mypy`, `mypy --python-version 3.10` |
 | Never push to main; one change per PR; recording required | Factory workflow above. Maintainer review. |
+| Verify helpers export launch vars and keep every drive proof | `scripts/verify_helpers_check.sh` |
 
 ## After a fixed mistake
 

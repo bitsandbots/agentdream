@@ -41,6 +41,7 @@ run_gate pytest "$PY" -m pytest -q -rs --cov=agentdream --cov-report=term-missin
 run_gate ruff ruff check src tests examples
 run_gate mypy mypy
 run_gate mypy310 mypy --python-version 3.10
+run_gate verify_helpers "$ROOT/scripts/verify_helpers_check.sh"
 
 echo "== cli smoke =="
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/agentdream-smoke.XXXXXX")"

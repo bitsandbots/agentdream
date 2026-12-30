@@ -5,7 +5,7 @@ This directory is the maintained source for verifying user-facing behavior of ag
 ## Baseline preconditions
 
 - Launch with `.cursor/skills/verify-agentdream/scripts/launch.sh`.
-- Source `factory-evidence/verify-latest.env`.
+- Source `factory-evidence/verify-latest.env` so child processes inherit `VERIFY_WORK`.
 - Put `.venv/bin` on `PATH`.
 - Run `.cursor/skills/verify-agentdream/scripts/doctor.sh` and require `doctor: ok`.
 - Never drive a store or jobs directory that this run did not create.
