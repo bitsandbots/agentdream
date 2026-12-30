@@ -20,3 +20,6 @@ htmlcov/
 
 # evaluation scratch
 evals/**/runs/
+
+# factory verification evidence (recordings, logs, hashes)
+factory-evidence/

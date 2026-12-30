@@ -1,0 +1,32 @@
+name: Agent-ready task
+description: A task specified well enough for a coding agent.
+labels: ["agent-ready", "stage:to-plan"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What changes for the user.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Files or commands in scope, and what is out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements, one per line.
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Proof required
+      description: The CLI flow to record, edge cases to try, and tests to add.
+    validations:
+      required: true
